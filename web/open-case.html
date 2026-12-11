@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Start a secure Coletti & Co. case request without scheduling a consultation.">
+  <meta name="theme-color" content="#f4efe6">
+  <title>Open a Case | Coletti & Co.</title>
+  <link rel="stylesheet" href="/assets/site.css">
+  <style>
+    .open-case-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px}
+    .open-case-form{display:grid;gap:16px}
+    .open-case-form label{display:grid;gap:7px;font-family:var(--serif);font-size:12px;letter-spacing:.04em}
+    .open-case-form input{width:100%;min-height:46px;border:1px solid var(--line);background:#fff;padding:0 14px;font:14px var(--sans);color:var(--graphite)}
+    .open-case-form input:focus{outline:2px solid rgba(164,123,66,.22);border-color:var(--brass)}
+    .open-case-form button{cursor:pointer}
+    .open-case-form button:disabled{opacity:.55;cursor:wait}
+    .open-case-note{font-size:11px;line-height:1.65;color:var(--muted);margin:0}
+    .open-case-status{display:none;padding:14px 16px;border:1px solid var(--line);background:#f5efe6;font-size:12px;line-height:1.6}
+    .open-case-status.show{display:block}
+    .open-case-steps{display:grid;gap:0}
+    .open-case-step{padding:20px 0;border-bottom:1px solid var(--line)}
+    .open-case-step:first-child{padding-top:0}
+    .open-case-step:last-child{border-bottom:0;padding-bottom:0}
+    .open-case-step strong{font-family:var(--serif);font-size:18px;font-weight:400}
+    .open-case-step p{margin:7px 0 0}
+    .open-case-boundary{margin-top:18px;padding:18px;border-left:2px solid var(--brass);background:#f7f2eb}
+    .open-case-boundary p{margin:0}
+    .existing-access{margin-top:16px}
+    .existing-access a{color:var(--brass2);font-weight:600;text-decoration:none}
+    .hidden{display:none}
+    @media(max-width:900px){.open-case-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div id="site-shell-start"></div>
+  <main id="main">
+    <section class="page-hero">
+      <p class="kicker">Direct Case Request</p>
+      <h1>Open a case without a consultation.</h1>
+      <p>Start a records-reconstruction request directly. A consultation is optional, and no consultation appointment or consultation fee is required to submit this request.</p>
+    </section>
+    <section class="content" id="process">
+      <div class="open-case-grid">
+        <article class="content-card">
+          <h2>What happens next</h2>
+          <div class="open-case-steps">
+            <div class="open-case-step"><span class="kicker">01</span><br><strong>Secure access</strong><p>Verify your email and enter the protected client gateway. Public pages do not collect sensitive matter details or documents.</p></div>
+            <div class="open-case-step"><span class="kicker">02</span><br><strong>Submit your case request</strong><p>Choose the service and describe the records-reconstruction problem inside the secure portal. You may provide supporting records through secure upload after sign-in.</p></div>
+            <div class="open-case-step"><span class="kicker">03</span><br><strong>Owner/Admin review</strong><p>Coletti &amp; Co. reviews fit, scope, availability, and professional boundaries. We may accept the request, ask for more information, or decline it.</p></div>
+            <div class="open-case-step"><span class="kicker">04</span><br><strong>Engagement before case opening</strong><p>If accepted, the scope, pricing, and controlled engagement terms must be completed before a live case is opened and assigned.</p></div>
+          </div>
+          <div class="open-case-boundary"><p><strong>Important:</strong> Submitting a request does not itself create a client engagement or an active case. A consultation is not required, but Owner/Admin review and the required engagement controls still apply.</p></div>
+        </article>
+        <article class="content-card" id="start">
+          <p class="kicker">Start Securely</p>
+          <h2>Continue to case intake.</h2>
+          <p>Enter your name and email to receive a secure sign-in link. Matter details and documents belong inside the authenticated client gateway.</p>
+          <form id="direct-case-access-form" class="open-case-form">
+            <label>Full name<input id="case-name" name="full_name" autocomplete="name" required maxlength="120"></label>
+            <label>Email<input id="case-email" name="email" type="email" autocomplete="email" required maxlength="254"></label>
+            <button id="case-submit" class="btn btn-solid" type="submit">Send Secure Case Access Link <span>→</span></button>
+            <p class="open-case-note">Do not enter account numbers, legal allegations, medical information, or upload documents on this public page. You will be able to submit the case request securely after sign-in.</p>
+            <div id="case-status" class="open-case-status" role="status" aria-live="polite"></div>
+          </form>
+          <div id="continue-existing" class="hidden">
+            <a class="btn btn-solid" href="/login/?next=direct-case">Continue to Secure Case Request →</a>
+          </div>
+          <p class="existing-access">Already have an account? <a href="/login/?next=direct-case">Sign in securely →</a></p>
+          <div class="open-case-boundary"><p><strong>Professional boundary:</strong> Coletti &amp; Co. provides records and operations reconstruction. It does not provide legal, accounting, tax, insurance, investment, medical, valuation, or investigative advice.</p></div>
+        </article>
+      </div>
+    </section>
+  </main>
+  <div id="site-shell-end"></div>
+  <script src="/assets/site.js"></script>
+  <script type="module">
+    import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/+esm';
+    import {SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,APP_ORIGIN} from '/assets/config.js';
+    const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    const form=document.getElementById('direct-case-access-form');
+    const button=document.getElementById('case-submit');
+    const status=document.getElementById('case-status');
+    const show=message=>{status.textContent=message;status.classList.add('show')};
+    const {data:sessionData}=await supabase.auth.getSession();
+    if(sessionData?.session?.user){
+      form.classList.add('hidden');
+      document.getElementById('continue-existing').classList.remove('hidden');
+    }else{
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();
+        button.disabled=true;
+        status.classList.remove('show');
+        const email=document.getElementById('case-email').value.trim();
+        const fullName=document.getElementById('case-name').value.trim();
+        try{
+          const {error}=await supabase.auth.signInWithOtp({
+            email,
+            options:{
+              emailRedirectTo:`${APP_ORIGIN}/login/?next=direct-case`,
+              shouldCreateUser:true,
+              data:{full_name:fullName,entry_source:'public_direct_case',setup_completed:false}
+            }
+          });
+          if(error) throw error;
+          show('Secure access email sent. Open the link to confirm your email and finish setup. You will then continue to the protected case request form.');
+          form.reset();
+        }catch(error){
+          console.error(error);
+          show('The secure case-access link could not be sent. Check the email address and try again.');
+        }finally{
+          button.disabled=false;
+        }
+      });
+    }
+  </script>
+</body>
+</html>

@@ -188,9 +188,9 @@ function signInPage() {
   return '<div class="loading">Redirecting to secure sign in…</div>';
 }
 
-const CLIENT_NAV=[['home','Overview'],['intake','Intake'],['preconsultation','Pre-Consultation'],['profile','Identity & Contact'],['engagement','Engagement'],['uploads','Secure Uploads'],['requests','Document Requests'],['timeline','Case Status'],['messages','Messages'],['schedule','Meetings'],['billing','Invoices & Payments'],['reports','Published Reports'],['support','Support']];
+const CLIENT_NAV=[['home','Overview'],['case-request','Open a Case'],['intake','Consultation Intake'],['preconsultation','Consultation Assignment'],['profile','Identity & Contact'],['engagement','Engagement'],['uploads','Secure Uploads'],['requests','Document Requests'],['timeline','Case Status'],['messages','Messages'],['schedule','Meetings'],['billing','Invoices & Payments'],['reports','Published Reports'],['support','Support']];
 const STAFF_NAV=[['home','Assigned Cases'],['intake','Intake Review'],['documents','Document Completeness'],['evidence','Records & Reconstruction'],['contradictions','Contradictions / Reconciliation'],['narratives','Review Narratives'],['requests','Client Requests & Deadlines'],['notes','Case Notes'],['qa','QA Checklist'],['publishing','Publishing Handoff']];
-const ADMIN_NAV=[['home','Command Center'],['consultations','Consultations'],['records','Records Intake'],['users','Users & Roles'],['assignments','Case Assignment'],['audit','Audit Trail'],['access','Access Controls'],['services','Services & Pricing'],['procedures','Procedures & SOPs'],['templates','Templates'],['publications','Publication Controls'],['analytics','Analytics / KPIs'],['billing','Billing Overview'],['referrals','Referral Pipeline'],['capacity','Capacity / Workload'],['health','System Health'],['security','Security Alerts'],['backups','Backup / Recovery'],['settings','Settings']];
+const ADMIN_NAV=[['home','Command Center'],['consultations','Intake & Consultations'],['records','Records Intake'],['users','Users & Roles'],['assignments','Case Assignment'],['audit','Audit Trail'],['access','Access Controls'],['services','Services & Pricing'],['procedures','Procedures & SOPs'],['templates','Templates'],['publications','Publication Controls'],['analytics','Analytics / KPIs'],['billing','Billing Overview'],['referrals','Referral Pipeline'],['capacity','Capacity / Workload'],['health','System Health'],['security','Security Alerts'],['backups','Backup / Recovery'],['settings','Settings']];
 function caseSelector() {
   if(!state.caseIds.length) return '<span class="badge badge-neutral">No active case access</span>';
   return `<select id="case-selector" aria-label="Active case" style="width:auto;min-width:190px">${state.caseIds.map(id=>`<option value="${esc(id)}" ${id===state.activeCase?'selected':''}>${esc(id)}</option>`).join('')}</select>`;
@@ -201,7 +201,7 @@ function workspaceLayout(kind, active, title, subtitle, body) {
   const groups=kind==='admin'?[['Administration',nav]]:kind==='workspace'?[['Case Operations',nav]]:[['Client Portal',nav]];
   return `<div class="workspace-shell ${kind==='portal'?'client-shell':''}"><aside class="workspace-sidebar"><div class="workspace-title">${kind==='portal'?'Client Portal':kind==='workspace'?'Operations Workspace':'Owner / Admin'}</div><div class="workspace-role">${esc(titleCase(state.profile?.role))} · ${esc(state.profile?.display_name || state.user?.email)}</div>${groups.map(([label,items])=>`<div class="side-group"><div class="side-label">${label}</div>${items.map(([id,l])=>`<a class="side-link ${active===id?'active':''}" href="#/${base}/${id}">${esc(l)}</a>`).join('')}</div>`).join('')}</aside><section class="workspace-main"><div class="workspace-topbar"><div><h1>${esc(title)}</h1><p class="muted mb-0">${esc(subtitle)}</p></div><div class="workspace-actions">${kind!=='admin'?caseSelector():''}<button class="btn btn-ghost btn-sm" data-action="signout">Sign out</button></div></div>${body}</section></div>`;
 }
-function noCase() { return panel('No case workspace yet',empty('Complete intake first. Case access appears after the engagement is accepted and a case is established in the controlled registry.'),'Your portal remains available for intake, profile, and support.'); }
+function noCase() { return panel('No case workspace yet',empty('Submit a direct case request or consultation intake first. Case access appears only after Owner/Admin acceptance, controlled engagement terms, and case creation.'),'Your portal remains available for case requests, intake, profile, secure uploads, and support.'); }
 
 async function portalPage(view) {
   if(!requireAuth()) return '';
@@ -213,6 +213,21 @@ async function portalPage(view) {
     return workspaceLayout('portal','home','Your workspace',c?`Authorized case: ${c}`:'Secure gateway',body);
   }
   if(view==='profile') return workspaceLayout('portal','profile','Identity & contact','Keep your client contact information current.',panel('Profile',`<form id="profile-form"><div class="form-grid"><div class="form-field"><label>Display name</label><input name="display_name" value="${esc(state.profile?.display_name||'')}" required /></div><div class="form-field"><label>Email</label><input value="${esc(state.user.email||'')}" disabled /></div><div class="form-field"><label>Phone</label><input name="phone" value="${esc(state.profile?.phone||'')}" /></div><div class="form-field"><label>Organization</label><input name="organization_name" value="${esc(state.profile?.organization_name||'')}" /></div></div><div class="form-actions"><button class="btn btn-primary">Save profile</button></div></form>`,'Identity is authenticated separately from case authorization.'));
+  if(view==='case-request'){
+    if(STAFF_ROLES.includes(state.profile?.role)){go('/workspace/intake');return '';}
+    const rows=await q('intake_submissions','*',x=>x.eq('user_id',state.user.id).order('created_at',{ascending:false}));
+    const directRows=rows.filter(r=>r.contact?.entry_path==='DIRECT_CASE');
+    const availableServices=state.services.filter(s=>s.service_key!=='recurring_review');
+    const form=`<form id="direct-case-form"><div class="form-grid">
+      <div class="form-field"><label>Service requested</label><select name="service_requested" required><option value="">Choose…</option>${availableServices.map(s=>`<option value="${esc(s.service_key)}">${esc(s.name)}</option>`).join('')}</select></div>
+      <div class="form-field"><label>Referral source (optional)</label><input name="referral_source" placeholder="Attorney, CPA, colleague, web search…" /></div>
+      <div class="form-field full"><label>What records-reconstruction problem should we review?</label><textarea name="matter_summary" required placeholder="Describe the records involved and the reconstruction question you want addressed. Keep this focused on the work requested."></textarea></div>
+    </div>
+    <div class="checkbox-row mt-1"><input type="checkbox" id="direct-case-truth" required /><label for="direct-case-truth">I understand this is a request for records-reconstruction services, not legal, accounting, tax, or investigative advice. Submission is not acceptance and does not open a live case. Scope, pricing, and controlled engagement terms must be completed before case opening.</label></div>
+    <div class="form-actions"><button class="btn btn-primary">Submit Direct Case Request</button></div></form>`;
+    const history=table(directRows,[{label:'Submitted',render:r=>fmtDate(r.submitted_at||r.created_at)},{label:'Service',render:r=>esc(titleCase(r.service_requested))},{label:'Status',render:r=>badge(r.status)},{label:'Case',render:r=>esc(r.case_id||'Not opened')}]);
+    return workspaceLayout('portal','case-request','Open a Case','Start a records-reconstruction request directly. A consultation is optional.',panel('New direct case request',form,'No consultation or consultation fee is required to submit. Owner/Admin review, scope and pricing confirmation, and controlled engagement terms still apply.')+panel('Your case requests',history,'A submitted request is not an accepted engagement or an active case.')+`<p class="small"><a href="#/portal/uploads">Upload supporting records securely →</a> · <a href="/consultation.html">Request an optional consultation</a></p>`);
+  }
   if(view==='intake'){
     const rows=await q('intake_submissions','*',x=>x.eq('user_id',state.user.id).order('created_at',{ascending:false}));
     const form=`<form id="intake-form"><div class="form-grid"><div class="form-field"><label>Service requested</label><select name="service_requested" required><option value="">Choose…</option>${state.services.filter(s=>s.service_key!=='recurring_review').map(s=>`<option value="${esc(s.service_key)}">${esc(s.name)}</option>`).join('')}</select></div><div class="form-field"><label>Referral source (optional)</label><input name="referral_source" placeholder="Attorney, CPA, colleague, web search…" /></div><div class="form-field full"><label>What record problem needs to be reconstructed?</label><textarea name="matter_summary" required placeholder="Describe the reconstruction question and the kinds of records involved. Do not speculate beyond what you need to scope the work."></textarea></div></div><div class="checkbox-row mt-1"><input type="checkbox" id="intake-truth" required /><label for="intake-truth">I understand this is an intake request, not legal/accounting/investigative advice and not yet an accepted engagement.</label></div><div class="form-actions"><button class="btn btn-primary">Submit intake</button></div></form>`;
@@ -566,9 +581,34 @@ async function adminPage(view) {
     return workspaceLayout('admin','home','Command Center','Full-access operating view for Coletti & Co.',body);
   }
   if(view==='consultations'){
-    const qres=await supabase.rpc('admin_consultation_queue_v1'); if(qres.error)throw qres.error;
+    const [qres,intakeRows]=await Promise.all([
+      supabase.rpc('admin_consultation_queue_v1'),
+      q('intake_submissions','*',x=>x.order('created_at',{ascending:false}).limit(100))
+    ]);
+    if(qres.error)throw qres.error;
     const rows=qres.data||[], owner=state.profile?.role==='owner';
+    const adminLike=ADMIN_ROLES.includes(state.profile?.role);
+    const directRows=intakeRows.filter(r=>r.contact?.entry_path==='DIRECT_CASE');
+    const directIds=directRows.map(r=>r.id);
+    const directAcceptances=directIds.length?await q('engagement_acceptances','*',x=>x.in('intake_id',directIds)):[];
+    const controlledDirectIntakes=new Set(directAcceptances.filter(a=>a.accepted===true&&a.acknowledgement_type==='ENGAGEMENT_AGREEMENT_ACCEPTANCE'&&a.metadata?.controlled_document===true&&!String(a.document_version||'').toUpperCase().includes('DRAFT')&&!String(a.document_key||'').toUpperCase().startsWith('PLACEHOLDER')).map(a=>a.intake_id));
     let bookings=[]; if(owner){const b=await supabase.rpc('admin_unlinked_square_consultation_bookings_v1');if(b.error)throw b.error;bookings=b.data||[];}
+    const directQueue=table(directRows,[
+      {label:'Prospect',render:r=>`<strong>${esc(r.contact?.display_name||r.contact?.email||'Prospect')}</strong><div class="micro">${esc(r.contact?.email||'')}</div>`},
+      {label:'Service',render:r=>esc(titleCase(r.service_requested))},
+      {label:'Request',render:r=>`<span class="small">${esc((r.matter_summary||'').slice(0,180))}</span>`},
+      {label:'Received',render:r=>fmtDate(r.submitted_at||r.created_at)},
+      {label:'Status',render:r=>badge(r.status)},
+      {label:'Case',render:r=>r.case_id?badge(r.case_id):r.status==='ACCEPTED'&&!controlledDirectIntakes.has(r.id)?badge('awaiting agreement'):r.status==='ACCEPTED'?badge('ready to open'):badge('not opened')},
+      {label:'Action',render:r=>{
+        const active=!['ACCEPTED','DECLINED','WITHDRAWN'].includes(r.status);
+        const statusControl=active?`<select data-action="intake-status" data-id="${r.id}"><option>${r.status}</option>${['IN_REVIEW','DECLINED'].filter(x=>x!==r.status).map(x=>`<option>${x}</option>`).join('')}</select>`:'';
+        const clientType=`<select data-client-type="${r.id}" aria-label="Client type"><option>INDIVIDUAL</option><option>ORGANIZATION</option></select>`;
+        const accept=adminLike&&active?`<button class="btn btn-primary btn-sm" data-action="accept-direct-case-request" data-id="${r.id}">Accept without consultation</button>`:'';
+        const open=adminLike&&r.status==='ACCEPTED'&&controlledDirectIntakes.has(r.id)&&!r.case_id?`<button class="btn btn-primary btn-sm" data-action="open-case-from-intake" data-id="${r.id}">Open & assign case</button>`:'';
+        return `<div class="stack">${statusControl}${accept?clientType:''}${accept}${open}</div>`;
+      }}
+    ],true);
     const metrics=`<div class="grid-4">${[
       ['Owner review',rows.filter(r=>r.stage==='OWNER_REVIEW').length],
       ['Awaiting Square',rows.filter(r=>r.stage==='APPROVED_AWAITING_SQUARE_BOOKING').length],
@@ -607,8 +647,8 @@ async function adminPage(view) {
     const payForm=owner&&pay.length?`<form id="consultation-payment-form"><div class="form-grid"><div class="form-field"><label>Consultation</label><select name="consultation_id">${pay.map(r=>`<option value="${r.consultation_id}">${esc(r.client_name||r.client_email||r.consultation_id)} | ${esc(fmtDate(r.appointment_start))}</option>`).join('')}</select></div><div class="form-field"><label>Fee</label><input name="fee_dollars" type="number" min="1" step="0.01" required placeholder="Enter approved fee" /></div></div><div class="form-actions"><button class="btn btn-primary">Issue fee link & send confirmation</button></div></form>`:'<div class="empty">No appointment currently needs payment setup.</div>';
     const post=rows.filter(r=>r.consultation_completed_at&&r.qualification_decision==='PENDING');
     const postForm=owner&&post.length?`<form id="consultation-qualification-form"><div class="form-grid"><div class="form-field"><label>Completed consultation</label><select name="consultation_id">${post.map(r=>`<option value="${r.consultation_id}">${esc(r.client_name||r.client_email||r.consultation_id)}</option>`).join('')}</select></div><div class="form-field"><label>Decision</label><select name="qualification_decision"><option>QUALIFIED</option><option>NEEDS_RECORD_ASSESSMENT</option><option>NOT_QUALIFIED</option></select></div><div class="form-field"><label>Complexity</label><select name="complexity_level"><option value="">Not rated</option><option>LOW</option><option>MODERATE</option><option>HIGH</option><option>VERY_HIGH</option></select></div><div class="form-field full"><label>Decision reason</label><textarea name="decision_reason" required></textarea></div><div class="form-field full"><label>Complexity / scope notes</label><textarea name="complexity_notes"></textarea></div></div><div class="form-actions"><button class="btn btn-primary">Record qualification</button></div></form>`:'<div class="empty">No completed consultation is awaiting qualification.</div>';
-    return workspaceLayout('admin','consultations','Consultations','Owner approval, Square booking/payment, confirmation, financial clearance, and post-consultation qualification.',
-      metrics+panel('Queue',queue,'Approval for consultation is not client acceptance.')+(cards?panel('Pre-Consultation Assessment',cards):'')+panel('Square appointment',bookingForm)+panel('Fee & confirmation',payForm,'Full payment is required before the consultation may proceed.')+panel('Post-consultation qualification',postForm));
+    return workspaceLayout('admin','consultations','Intake & Consultations','Owner/Admin review of direct case requests and optional consultations.',
+      metrics+panel('Direct case requests',directRows.length?directQueue:empty('No direct case requests have been submitted.'),'These requests bypass consultation, not Owner/Admin review, client acceptance, pricing/scope confirmation, controlled engagement terms, or case-opening authorization.')+panel('Consultation queue',queue,'Approval for consultation is not client acceptance.')+(cards?panel('Pre-Consultation Assessment',cards):'')+panel('Square appointment',bookingForm)+panel('Fee & confirmation',payForm,'Full payment is required before the consultation may proceed.')+panel('Post-consultation qualification',postForm));
   }
   if(view==='users'){
     const rows=await q('profiles','*',x=>x.order('created_at',{ascending:false}));
@@ -713,13 +753,18 @@ async function secureUpload(bucket,path,file){ const {error}=await supabase.stor
 
 async function handleSubmit(e) {
   const f=e.target; if(!(f instanceof HTMLFormElement)) return; const id=f.id; if(!id) return;
-  const known=['profile-form','intake-form','preconsultation-form','engagement-form','upload-form','message-form','meeting-form','support-form','consultation-form','evidence-form','reconstruction-form','narrative-form','document-request-form','case-note-form','qa-form','handoff-form','assignment-form','link-square-booking-form','consultation-payment-form','consultation-qualification-form','service-form','template-form','publish-report-form','referral-partner-form'];
+  const known=['profile-form','intake-form','direct-case-form','preconsultation-form','engagement-form','upload-form','message-form','meeting-form','support-form','consultation-form','evidence-form','reconstruction-form','narrative-form','document-request-form','case-note-form','qa-form','handoff-form','assignment-form','link-square-booking-form','consultation-payment-form','consultation-qualification-form','service-form','template-form','publish-report-form','referral-partner-form'];
   if(!known.includes(id)) return; e.preventDefault(); const fd=new FormData(f); const button=f.querySelector('button[type="submit"],button:not([type])'); if(button)button.disabled=true;
   try {
     if(id==='profile-form'){
       const {error}=await supabase.from('profiles').update({display_name:fd.get('display_name'),phone:fd.get('phone')||null,organization_name:fd.get('organization_name')||null}).eq('id',state.user.id); if(error)throw error; await refreshAuth(); toast('Profile updated.','success');
     } else if(id==='intake-form'){
       const payload={user_id:state.user.id,status:'SUBMITTED',service_requested:fd.get('service_requested'),matter_summary:fd.get('matter_summary'),referral_source:fd.get('referral_source')||null,contact:{email:state.user.email,display_name:state.profile?.display_name,phone:state.profile?.phone},submitted_at:new Date().toISOString()}; const {error}=await supabase.from('intake_submissions').insert(payload); if(error)throw error; toast('Intake submitted. Continue with the Pre-Consultation Assignment.','success'); go('/portal/preconsultation');
+    } else if(id==='direct-case-form'){
+      const payload={user_id:state.user.id,status:'SUBMITTED',service_requested:fd.get('service_requested'),matter_summary:fd.get('matter_summary'),referral_source:fd.get('referral_source')||null,contact:{email:state.user.email,display_name:state.profile?.display_name,phone:state.profile?.phone,entry_path:'DIRECT_CASE'},submitted_at:new Date().toISOString()};
+      const {error}=await supabase.from('intake_submissions').insert(payload); if(error)throw error;
+      toast('Direct case request submitted for Owner/Admin review. A consultation is not required; case opening remains subject to acceptance and engagement controls.','success');
+      go('/portal/case-request');
     } else if(id==='preconsultation-form'){
       const lines=name=>String(fd.get(name)||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
       const payload={p_intake_id:fd.get('intake_id'),p_engagement_question:fd.get('engagement_question'),p_client_goal:fd.get('client_goal'),p_client_position:fd.get('client_position'),p_proposition_to_test:fd.get('proposition_to_test'),p_intended_recipient:fd.get('intended_recipient'),p_expected_record_count:Number(fd.get('expected_record_count')),p_known_sources:lines('known_sources'),p_known_entities:lines('known_entities'),p_known_gaps:lines('known_gaps'),p_known_conflicts:lines('known_conflicts'),p_complexity_factors:fd.get('complexity_factors'),p_preliminary_scope:fd.get('preliminary_scope')};
@@ -809,6 +854,7 @@ async function handleClick(e) {
     if(action==='issue-consultation-square-link'){ const {data,error}=await supabase.functions.invoke('square-create-payment-link',{body:{invoice_id:btn.dataset.invoice}}); if(error)throw error; if(!data?.payment_url)throw new Error('Square did not return a payment link.'); toast('Square consultation payment link issued.','success'); await render(); }
     if(action==='send-consultation-confirmation'){ const {data,error}=await supabase.functions.invoke('consultation-confirmation-email',{body:{consultation_id:btn.dataset.id}}); if(error)throw error; toast(data?.reused?'Confirmation had already been sent.':'Consultation confirmation sent.','success'); await render(); }
     if(action==='mark-consultation-completed'){ const {error}=await supabase.rpc('admin_mark_consultation_completed_v1',{p_consultation_id:btn.dataset.id}); if(error)throw error; toast('Consultation marked completed. Post-consultation qualification is now available.','success'); await render(); }
+    if(action==='accept-direct-case-request'){ const clientType=document.querySelector(`[data-client-type="${CSS.escape(btn.dataset.id)}"]`)?.value||'INDIVIDUAL'; const {data,error}=await supabase.rpc('admin_accept_intake_v1',{p_intake_id:btn.dataset.id,p_client_type:clientType}); if(error)throw error; toast(`Direct case request accepted for onboarding: ${data}. Live case opening remains gated by the controlled engagement agreement.`,'success'); await render(); }
     if(action==='accept-qualified-intake'){ const clientType=document.querySelector(`[data-client-type="${CSS.escape(btn.dataset.id)}"]`)?.value||'INDIVIDUAL'; const {data,error}=await supabase.rpc('admin_accept_qualified_intake_v1',{p_intake_id:btn.dataset.id,p_client_type:clientType}); if(error)throw error; toast(`Qualified intake accepted: ${data}`,'success'); await render(); }
     if(action==='open-case-from-intake'){ const {data,error}=await supabase.rpc('admin_open_case_from_intake_v1',{p_intake_id:btn.dataset.id,p_case_prefix:'BRI',p_assignment_role:'case_manager'}); if(error)throw error; await refreshCases(); toast(`Case opened and assigned: ${data}`,'success'); await render(); }
     if(action==='lock-record-universe'){ const {data,error}=await supabase.rpc('lock_record_universe_v1',{p_case_id:state.activeCase}); if(error)throw error; toast(`Record Universe locked: ${data}`,'success'); await render(); }
