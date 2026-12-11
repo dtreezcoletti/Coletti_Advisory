@@ -47,7 +47,7 @@
           <div class="open-case-steps">
             <div class="open-case-step"><span class="kicker">01</span><br><strong>Secure access</strong><p>Verify your email and enter the protected client gateway. Public pages do not collect sensitive matter details or documents.</p></div>
             <div class="open-case-step"><span class="kicker">02</span><br><strong>Submit your case request</strong><p>Choose the service and describe the records-reconstruction problem inside the secure portal. You may provide supporting records through secure upload after sign-in.</p></div>
-            <div class="open-case-step"><span class="kicker">03</span><br><strong>Owner review</strong><p>Coletti &amp; Co. reviews fit, scope, availability, and professional boundaries. We may accept the request, ask for more information, or decline it.</p></div>
+            <div class="open-case-step"><span class="kicker">03</span><br><strong>Owner/Admin review</strong><p>Coletti &amp; Co. reviews fit, scope, availability, and professional boundaries. We may accept the request, ask for more information, or decline it.</p></div>
             <div class="open-case-step"><span class="kicker">04</span><br><strong>Engagement before case opening</strong><p>If accepted, the scope, pricing, and controlled engagement terms must be completed before a live case is opened and assigned.</p></div>
           </div>
           <div class="open-case-boundary"><p><strong>Important:</strong> Submitting a request does not itself create a client engagement or an active case. A consultation is not required, but Owner/Admin review and the required engagement controls still apply.</p></div>
@@ -93,22 +93,24 @@
         status.classList.remove('show');
         const email=document.getElementById('case-email').value.trim();
         const fullName=document.getElementById('case-name').value.trim();
-        const {error}=await supabase.auth.signInWithOtp({
-          email,
-          options:{
-            emailRedirectTo:`${APP_ORIGIN}/login/?next=direct-case`,
-            shouldCreateUser:true,
-            data:{full_name:fullName,entry_source:'public_direct_case',setup_completed:false}
-          }
-        });
-        button.disabled=false;
-        if(error){
+        try{
+          const {error}=await supabase.auth.signInWithOtp({
+            email,
+            options:{
+              emailRedirectTo:`${APP_ORIGIN}/login/?next=direct-case`,
+              shouldCreateUser:true,
+              data:{full_name:fullName,entry_source:'public_direct_case',setup_completed:false}
+            }
+          });
+          if(error) throw error;
+          show('Secure access email sent. Open the link to confirm your email and finish setup. You will then continue to the protected case request form.');
+          form.reset();
+        }catch(error){
           console.error(error);
           show('The secure case-access link could not be sent. Check the email address and try again.');
-          return;
+        }finally{
+          button.disabled=false;
         }
-        show('Secure access email sent. Open the link to confirm your email and finish setup. You will then continue to the protected case request form.');
-        form.reset();
       });
     }
   </script>
