@@ -91,12 +91,16 @@ const finish=async(user)=>{
     location.replace(`${APP_ORIGIN}/workspace/#/portal/intake`);
     return;
   }
+  if(next==='direct-case' && target.includes('/workspace/#/portal/home')){
+    location.replace(`${APP_ORIGIN}/workspace/#/portal/case-request`);
+    return;
+  }
   location.replace(target.includes('#') ? target : target+'#/home');
 };
 
 const setupRequired=(user)=>Boolean(
-  next==='consultation' &&
-  user?.user_metadata?.entry_source==='public_consultation' &&
+  ((next==='consultation' && user?.user_metadata?.entry_source==='public_consultation') ||
+   (next==='direct-case' && user?.user_metadata?.entry_source==='public_direct_case')) &&
   user?.user_metadata?.setup_completed!==true
 );
 
@@ -118,7 +122,9 @@ const showSetup=(user)=>{
   $('recovery').classList.add('hidden');
   $('setup').classList.remove('hidden');
   $('title').textContent='Email confirmed.';
-  $('intro').textContent='Your email address has been verified. Finish setting up your secure Coletti & Co. access, then you will continue to the protected consultation intake.';
+  $('intro').textContent=next==='direct-case'
+    ? 'Your email address has been verified. Finish setting up your secure Coletti & Co. access, then you will continue to the protected case request.'
+    : 'Your email address has been verified. Finish setting up your secure Coletti & Co. access, then you will continue to the protected consultation intake.';
   $('setup-name').value=user?.user_metadata?.full_name || user?.user_metadata?.name || '';
 };
 
@@ -278,7 +284,7 @@ $('setup').addEventListener('submit',async(e)=>{
   }
   const {error:profileError}=await supabase.from('profiles').update({display_name:fullName}).eq('id',data.user.id);
   if(profileError) console.error('Profile display name update failed',profileError);
-  notice('Setup complete. Opening the secure consultation intake…');
+  notice(next==='direct-case'?'Setup complete. Opening the secure case request…':'Setup complete. Opening the secure consultation intake…');
   await finish(data.user);
 });
 
