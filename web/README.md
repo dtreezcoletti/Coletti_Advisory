@@ -6,6 +6,7 @@ This directory is the canonical production application surface for Coletti & Co.
 
 ### Public
 - Home
+- Open a Case (direct case request; consultation optional)
 - Services
 - How It Works
 - About
@@ -65,6 +66,8 @@ This directory is the canonical production application surface for Coletti & Co.
 
 The production frontend is a single-host application. The canonical public host is `https://colettico.com`, the canonical secure sign-in/recovery route is `https://colettico.com/login/`, and the authenticated application shell is `https://colettico.com/workspace/`.
 
+Direct case requests start at `https://colettico.com/open-case.html` and continue through the authenticated `#/portal/case-request` route.
+
 Convenience paths under the canonical host are supported:
 - `https://colettico.com/portal/` → compatibility redirect to `/workspace/`
 - `https://colettico.com/owner/` → compatibility redirect to `/workspace/`
@@ -90,6 +93,8 @@ Applied migrations:
 - `20260907025545 role_rpc_security_invoker_v1`
 
 The operational website does **not** replace the authoritative ColettiOS institutional registry. The existing registry remains the source of truth for CLIENT → CASE → SOURCE → PROPOSITION → REVIEW → FINDING → REPORT. The website adds workflow and delivery state around that ladder.
+
+The direct case request path uses the existing authenticated `intake_submissions` workflow. It records a submitted intake marked `contact.entry_path = DIRECT_CASE`; it does not create a Client or live Case on submission. Owner/Admin may accept the request through the existing `admin_accept_intake_v1` path without a consultation assessment. Acceptance queues pricing and contract preparation. Live case opening still requires controlled engagement acceptance and the existing Owner/Admin case-opening action.
 
 ## Security model
 
