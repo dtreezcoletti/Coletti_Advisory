@@ -9,7 +9,6 @@ description = "Coletti & Co. commercial interface for ColettiOS"
 requires-python = ">=3.11"
 dependencies = [
   "streamlit[auth]>=1.63,<2",
-  "cryptography>=43,<47",
   "requests>=2.32,<3",
   "google-cloud-storage>=2.18,<4",
   "google-auth>=2.35,<3",

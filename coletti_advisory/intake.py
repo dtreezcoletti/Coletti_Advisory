@@ -49,7 +49,6 @@ def ingest_file(
         "filename": filename,
         "classification": classification,
         "storage_uri": stored.storage_uri,
-        "encrypted": stored.encrypted,
         "source_type_code": str(source_type_code).strip().upper(),
     }
     if metadata:

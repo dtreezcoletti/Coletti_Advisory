@@ -133,7 +133,7 @@ def _render_native_working_copy(filename: str, data: bytes) -> None:
                 key=f"working-copy-pdf:{hash((filename, len(data)))}",
             )
         else:
-            st.info("This PDF has no extractable text for the inline working view. The immutable original remains preserved in encrypted storage.")
+            st.info("This PDF has no extractable text for the inline working view. The immutable original remains preserved in the configured storage backend.")
         for warning in extraction.warnings:
             st.caption(warning)
         return
@@ -154,7 +154,7 @@ def _render_native_working_copy(filename: str, data: bytes) -> None:
     else:
         mime = mimetypes.guess_type(filename)[0] or "unknown format"
         st.info(
-            f"The verified working copy was opened from encrypted storage, but {mime} does not have an inline renderer in this workspace yet. "
+            f"The verified working copy was opened from the configured storage backend, but {mime} does not have an inline renderer in this workspace yet. "
             "ColettiOS will not silently convert or alter the source."
         )
         for warning in extraction.warnings:
@@ -194,8 +194,7 @@ def _render_material_viewer(
         c2.metric("Source ID", source_id)
         c3.metric("Review status", row["Review status"])
         st.caption(
-            f"Classification: {row['Classification']} · Extraction: {row['Extraction']} · "
-            f"Encrypted storage: {'Yes' if metadata.get('encrypted') else 'Not recorded'}"
+            f"Classification: {row['Classification']} · Extraction: {row['Extraction']}"
         )
 
         if not source:
@@ -223,7 +222,7 @@ def _render_material_viewer(
                 )
                 _render_native_working_copy(filename, data)
                 st.caption(
-                    "Working-copy rule: decrypted bytes exist only for this authorized render. No edits are written back to the immutable source object, and no decrypted duplicate is persisted by this viewer."
+                    "Working-copy rule: source bytes exist only for this authorized render. No edits are written back to the immutable source object, and no duplicate source file is persisted by this viewer."
                 )
 
         candidates = pending.get("candidates") or []
@@ -237,7 +236,7 @@ def _render_material_viewer(
 
         storage_uri = metadata.get("storage_uri")
         if storage_uri:
-            st.caption(f"Authoritative encrypted object: {storage_uri}")
+            st.caption(f"Authoritative source object: {storage_uri}")
 
 
 def _results_rows(manifest: dict, queue: dict[str, dict]) -> tuple[list[dict], list[dict]]:

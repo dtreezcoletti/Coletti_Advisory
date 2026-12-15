@@ -39,8 +39,8 @@ def live_workspace_gate_errors(
         errors.append("Live workspace requires an authenticated identity.")
     if app_mode != "production":
         errors.append("Live workspace requires APP_MODE=production.")
-    if storage_backend != "gcs":
-        errors.append("Live workspace requires the durable encrypted GCS storage backend.")
+    if storage_backend != "supabase":
+        errors.append("Live workspace requires the private, durable Supabase Storage backend.")
     if core_backend != "http":
         errors.append("Live workspace requires the private authenticated ColettiOS HTTP service.")
     return errors

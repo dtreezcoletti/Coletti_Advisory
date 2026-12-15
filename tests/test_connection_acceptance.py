@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import io
-import os
 import zipfile
 from types import SimpleNamespace
 
@@ -11,7 +10,7 @@ from coletti_advisory.core_adapter import SyntheticCoreAdapter
 from coletti_advisory.intake import ingest_file
 from coletti_advisory.interface_connection_patch import _ingest_payload
 from coletti_advisory.models import Principal, Role
-from coletti_advisory.storage import EncryptedLocalDemoStorage
+from coletti_advisory.storage import LocalDemoStorage
 
 
 def _principal(role: Role, user_id: str, engagements=("eng-shared",)) -> Principal:
@@ -46,7 +45,7 @@ class _LegacyHarness:
 
 def test_client_uploaded_record_is_same_canonical_source_seen_by_internal_roles(tmp_path):
     core = SyntheticCoreAdapter()
-    storage = EncryptedLocalDemoStorage(tmp_path, os.urandom(32))
+    storage = LocalDemoStorage(tmp_path)
     client = _principal(Role.CLIENT, "client-one")
     employee = _principal(Role.ANALYST, "employee-one")
     owner = _principal(Role.OWNER, "owner-one")
@@ -73,7 +72,7 @@ def test_client_uploaded_record_is_same_canonical_source_seen_by_internal_roles(
 
 def test_upload_permission_and_case_isolation_fail_closed(tmp_path):
     core = SyntheticCoreAdapter()
-    storage = EncryptedLocalDemoStorage(tmp_path, os.urandom(32))
+    storage = LocalDemoStorage(tmp_path)
     read_only = _principal(Role.READ_ONLY, "read-only")
     client = _principal(Role.CLIENT, "client-one", engagements=("eng-client",))
     baseline_other_case = core.manifest("eng-other-client")
@@ -109,7 +108,7 @@ def test_upload_permission_and_case_isolation_fail_closed(tmp_path):
 
 def test_zip_package_preserves_parent_and_child_source_lineage(tmp_path):
     core = SyntheticCoreAdapter()
-    storage = EncryptedLocalDemoStorage(tmp_path, os.urandom(32))
+    storage = LocalDemoStorage(tmp_path)
     client = _principal(Role.CLIENT, "client-one")
     legacy = _LegacyHarness()
     package = _zip(
@@ -155,7 +154,7 @@ def test_zip_package_preserves_parent_and_child_source_lineage(tmp_path):
 
 def test_duplicate_archive_filenames_in_different_folders_remain_distinct_sources(tmp_path):
     core = SyntheticCoreAdapter()
-    storage = EncryptedLocalDemoStorage(tmp_path, os.urandom(32))
+    storage = LocalDemoStorage(tmp_path)
     client = _principal(Role.CLIENT, "client-one")
     legacy = _LegacyHarness()
     package = _zip({"a/statement.txt": b"A", "b/statement.txt": b"B"})

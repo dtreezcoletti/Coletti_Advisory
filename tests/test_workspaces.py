@@ -22,7 +22,7 @@ def test_live_workspace_fails_closed_outside_production():
     )
     assert "Live workspace requires an authenticated identity." in errors
     assert "Live workspace requires APP_MODE=production." in errors
-    assert "Live workspace requires the durable encrypted GCS storage backend." in errors
+    assert "Live workspace requires the private, durable Supabase Storage backend." in errors
     assert "Live workspace requires the private authenticated ColettiOS HTTP service." in errors
 
 
@@ -30,7 +30,7 @@ def test_live_workspace_opens_only_for_production_runtime():
     assert live_workspace_gate_errors(
         LIVE_WORKSPACE_ID,
         app_mode="production",
-        storage_backend="gcs",
+        storage_backend="supabase",
         core_backend="http",
         authenticated=True,
     ) == []

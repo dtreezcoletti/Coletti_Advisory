@@ -1,6 +1,6 @@
 # Legacy Migration Register
 
-Status date: 2026-09-04
+Status date: 2026-12-15
 Control status: ACTIVE
 Owner: Coletti & Co. commercial repository
 
@@ -30,7 +30,7 @@ The target commercial architecture is a synthetic, configuration-driven Coletti 
 | LM-005 | Synthetic default engagement | Keep synthetic fixture as the only built-in/default engagement | CONTROL-VERIFIED | Runtime/default test verifies demo/synthetic defaults; production configuration remains fail-closed. CI run 33911492798 passed. |
 | LM-006 | Historical material remaining in public Git history | Administrative remediation: assess history, visibility, exposure, and whether rewrite/archive/replacement is required | OPEN-HIGH | Current-branch cleanup does not erase prior commits. Complete Git-history exposure review before real-client production use. |
 | LM-007 | Commercial/core repository boundary | Keep services, engagement workflow, client UI/auth, reporting presentation, contracts/ops in commercial repo; reusable engine logic in ColettiOS | CONTROL-VERIFIED | `PROJECT_BOUNDARY.md` contains an explicit service/core separation rule; dependency/import boundary regression is active and passing. |
-| LM-008 | Production identity/storage/service boundary | Fail closed unless authenticated identity, authorization registry, durable encrypted storage, and private ColettiOS service are configured | BLOCKED-DEPLOYMENT | OIDC, RBAC, session controls, encrypted intake, hashing, GCS backend, and private-adapter requirements recorded. Production cutover remains prohibited until deployment credentials/configuration are validated. |
+| LM-008 | Production identity/storage/service boundary | Fail closed unless authenticated identity, authorization registry, private durable storage, and private ColettiOS service are configured | BLOCKED-DEPLOYMENT | OIDC, RBAC, session controls, private Supabase Storage, SHA-256 source hashing, and private-adapter requirements recorded. Production cutover remains prohibited until deployment credentials/configuration are validated. |
 | LM-009 | Parallel repositories (`coletti-os`, `COLETTI-AVDVIORY-FIRM`) | Classify and prevent architectural ambiguity | CLOSED | `coletti-os` is classified as Streamlit deployment compatibility shim only and pins a verified `Coletti_Advisory` release. `COLETTI-AVDVIORY-FIRM` is classified RETIRED/NON-AUTHORITATIVE and contains no approved production role. |
 | LM-010 | Historical case material as architectural precedent | Preserve methodology only; do not approve case facts/workflows as product architecture without generalization and synthetic proof | CONTROL-VERIFIED | `PROJECT_BOUNDARY.md` explicitly declares historical case material migration debt/methodology provenance only; generalized architecture requires unrelated synthetic proof. |
 
@@ -56,11 +56,10 @@ These five completed controls do not remove the separate production hold or the 
 - RBAC and engagement authorization added;
 - application session expiration and logout added;
 - authenticated actor context propagated through the ColettiOS adapter contract;
-- AES-256-GCM encrypted intake storage added;
-- SHA-256 source hashing added;
-- durable Google Cloud Storage backend implemented for production configuration;
+- private source storage intake path and SHA-256 source hashing added;
+- authenticated Supabase Storage backend implemented for production configuration;
 - synthetic adapter retained only for public demonstration mode;
-- production mode fails closed without authenticated identity, GCS, and private ColettiOS HTTP adapter;
+- production mode fails closed without authenticated identity, private Supabase Storage, and private ColettiOS HTTP adapter;
 - CORS/XSRF protections restored in Streamlit configuration.
 
 ## Remaining migration-program acceptance work
@@ -73,4 +72,4 @@ The five repository-boundary requirements above are complete. The broader migrat
 
 ## Production hold
 
-The live `coletti2.streamlit.app` must not accept real client data until OIDC secrets, authorization registry, durable storage credentials, the private ColettiOS service endpoint, and all production-gate acceptance checks are configured and validated.
+The live `coletti2.streamlit.app` must not accept real client data until OIDC secrets, authorization registry, private storage configuration, the private ColettiOS service endpoint, and all production-gate acceptance checks are configured and validated.

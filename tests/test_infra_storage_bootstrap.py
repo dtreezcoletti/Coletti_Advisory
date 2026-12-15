@@ -53,3 +53,9 @@ def test_verifier_checks_security_controls_public_principals_and_runtime_binding
     assert "allUsers" in text
     assert "allAuthenticatedUsers" in text
     assert "runtime service-account binding" in text
+
+
+def test_gcs_bootstrap_does_not_generate_application_document_keys():
+    text = BOOTSTRAP.read_text()
+    assert "STORAGE_MASTER_KEY" not in text
+    assert "MASTER_KEY_OUTPUT" not in text

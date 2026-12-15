@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.metadata
 import os
 import platform
@@ -12,7 +13,7 @@ from .core_adapter import SyntheticCoreAdapter
 from .intake import ingest_file
 from .models import Permission
 from .security import SECURITY_CONTROLS
-from .storage import EncryptedLocalDemoStorage
+from .storage import LocalDemoStorage
 
 
 SYSTEM_LAB_SECTIONS = (
@@ -105,12 +106,12 @@ def _short_sha(run: dict | None) -> str:
 
 
 def _diagnostic_intake_runtime():
-    """Return a session-isolated synthetic Core and encrypted ephemeral store for System Lab probes."""
+    """Return a session-isolated synthetic Core and ephemeral local store for System Lab probes."""
     if "_system_lab_probe_core" not in st.session_state:
         st.session_state["_system_lab_probe_core"] = SyntheticCoreAdapter()
     if "_system_lab_probe_storage" not in st.session_state:
         root = os.path.join(tempfile.gettempdir(), "coletti_system_lab_secure_store")
-        st.session_state["_system_lab_probe_storage"] = EncryptedLocalDemoStorage(root, os.urandom(32))
+        st.session_state["_system_lab_probe_storage"] = LocalDemoStorage(root)
     return st.session_state["_system_lab_probe_core"], st.session_state["_system_lab_probe_storage"]
 
 
@@ -162,8 +163,8 @@ def _render_clean_room(
     st.markdown("**Synthetic intake path probe**")
     st.caption(
         "This bypasses the browser file-picker widget but exercises the same server-side intake classes: "
-        "authorization → AES-GCM encrypted local demo storage → SHA-256 integrity hash → Core source registration → authenticated audit event. "
-        "It runs against a separate diagnostic Core and separate ephemeral encrypted store."
+        "authorization → local demo storage → SHA-256 integrity hash → Core source registration → authenticated audit event. "
+        "It runs against a separate diagnostic Core and separate ephemeral store."
     )
     if app_mode != "demo":
         st.warning("The one-click probe is disabled outside demo mode. Production-path E2E requires its own controlled synthetic acceptance procedure.")
@@ -185,6 +186,14 @@ def _render_clean_room(
             )
             diagnostic_manifest = diagnostic_core.manifest(engagement_id)
             source_id = result["source"]["source_id"]
+            stored_bytes = diagnostic_storage.get(
+                organization_id=principal.organization_id,
+                engagement_id=engagement_id,
+                source_id=source_id,
+                filename="SYNTHETIC_SYSTEM_LAB_INTAKE_PROBE.txt",
+                content_hash=result["storage"]["content_hash"],
+            )
+            readback_verified = hashlib.sha256(stored_bytes).hexdigest() == result["storage"]["content_hash"]
             matching_events = [
                 event
                 for event in diagnostic_manifest.get("audit_log", [])
@@ -194,7 +203,7 @@ def _render_clean_room(
                 "source_id": source_id,
                 "content_hash": result["storage"]["content_hash"],
                 "storage_uri": result["storage"]["storage_uri"],
-                "encrypted": result["storage"]["encrypted"],
+                "readback_verified": readback_verified,
                 "evidence_state": (diagnostic_manifest.get("source_states") or {}).get(source_id),
                 "audit_actor": matching_events[-1].get("actor") if matching_events else None,
                 "audit_event": bool(matching_events),
@@ -207,7 +216,7 @@ def _render_clean_room(
             active_source_count_now = len(manifest.get("sources") or {})
             isolation_ok = active_source_count_now == probe["active_source_count_before"]
             passed = (
-                probe["encrypted"] is True
+                probe["readback_verified"] is True
                 and probe["evidence_state"] == "INGESTED"
                 and probe["audit_event"] is True
                 and isolation_ok
@@ -218,7 +227,7 @@ def _render_clean_room(
                 st.error("Isolated synthetic intake probe did not satisfy every diagnostic invariant.")
             st.write(
                 {
-                    "encrypted": probe["encrypted"],
+                    "readback_verified": probe["readback_verified"],
                     "sha256": probe["content_hash"],
                     "storage_uri": probe["storage_uri"],
                     "evidence_state": probe["evidence_state"],
@@ -288,7 +297,7 @@ def _production_readiness_rows(
     storage_basis = "Requires live production Supabase Storage roundtrip evidence."
     if storage_probe:
         storage_status = str(storage_probe.get("status") or "FAIL")
-        storage_basis = "Live synthetic Supabase Storage write/read/decrypt/hash/metadata/cleanup probe."
+        storage_basis = "Live synthetic Supabase Storage write/read/hash/cleanup probe."
 
     production_mode_status = "PASS" if app_mode == "production" else "NOT VERIFIED"
     production_mode_basis = (
@@ -367,7 +376,7 @@ def _render_production_readiness(
     if can_probe_storage:
         st.markdown("**LR-04 / PI-006–007 · Live production storage verification**")
         st.caption(
-            "Uses synthetic bytes only. The probe writes one client-side AES-GCM encrypted sentinel to the configured production bucket, reads it back, verifies metadata and plaintext SHA-256 after authenticated decryption, then deletes the exact probe generation."
+            "Uses synthetic bytes only. The probe writes one synthetic source to the configured production bucket, reads it back, verifies metadata and SHA-256 of the original bytes, then deletes the exact probe generation."
         )
         if st.button("Run live production storage verification", type="primary", key="production-storage-probe"):
             result = storage.verify_operational(
@@ -383,7 +392,7 @@ def _render_production_readiness(
             st.rerun()
     else:
         st.info(
-            "Live production storage verification is unavailable in this runtime. It becomes runnable only when APP_MODE=production and STORAGE_BACKEND=gcs are active with the production storage adapter."
+            "A controlled live Supabase Storage roundtrip is not implemented in this runtime yet. Production storage therefore remains NOT VERIFIED until private-bucket access, engagement isolation, write/read integrity, and cleanup are independently tested."
         )
 
     storage_probe = probe if probe else None

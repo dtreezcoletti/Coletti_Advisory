@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Coletti & Co. production GCS bootstrap.
+# Optional GCS adapter bootstrap. The current production runtime selects Supabase Storage.
 # Run from the repository root in an authenticated Google Cloud Shell or local
 # environment with the gcloud CLI installed.
 
@@ -12,12 +12,10 @@ set -euo pipefail
 SERVICE_ACCOUNT_NAME="${SERVICE_ACCOUNT_NAME:-coletti-advisory-storage}"
 ROLE_ID="${ROLE_ID:-ColettiAdvisoryStorageRuntime}"
 ROLE_FILE="${ROLE_FILE:-infra/gcp/storage-runtime-role.yaml}"
-MASTER_KEY_OUTPUT="${MASTER_KEY_OUTPUT:-${HOME}/coletti-advisory-storage-master-key.txt}"
 CREATE_SERVICE_ACCOUNT_KEY="${CREATE_SERVICE_ACCOUNT_KEY:-0}"
 SERVICE_ACCOUNT_KEY_OUTPUT="${SERVICE_ACCOUNT_KEY_OUTPUT:-${HOME}/coletti-advisory-storage-service-account.json}"
 
 command -v gcloud >/dev/null 2>&1 || { echo "gcloud CLI is required" >&2; exit 1; }
-command -v python3 >/dev/null 2>&1 || { echo "python3 is required" >&2; exit 1; }
 [[ -f "${ROLE_FILE}" ]] || { echo "Role definition not found: ${ROLE_FILE}" >&2; exit 1; }
 
 umask 077
@@ -75,23 +73,6 @@ gcloud storage buckets add-iam-policy-binding "${BUCKET_URI}" \
   --member="serviceAccount:${SA_EMAIL}" \
   --role="${ROLE_NAME}" \
   --project "${PROJECT_ID}" >/dev/null
-
-if [[ ! -f "${MASTER_KEY_OUTPUT}" ]]; then
-  python3 - "${MASTER_KEY_OUTPUT}" <<'PY'
-import base64
-import os
-import pathlib
-import sys
-
-path = pathlib.Path(sys.argv[1]).expanduser()
-path.parent.mkdir(parents=True, exist_ok=True)
-path.write_text(base64.urlsafe_b64encode(os.urandom(32)).decode() + "\n")
-path.chmod(0o600)
-PY
-  echo "Generated production STORAGE_MASTER_KEY at ${MASTER_KEY_OUTPUT}"
-else
-  echo "Existing master-key file preserved: ${MASTER_KEY_OUTPUT}"
-fi
 
 if [[ "${CREATE_SERVICE_ACCOUNT_KEY}" == "1" ]]; then
   if [[ -e "${SERVICE_ACCOUNT_KEY_OUTPUT}" ]]; then
