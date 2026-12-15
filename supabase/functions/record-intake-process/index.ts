@@ -5,7 +5,7 @@ import { extractText, getDocumentProxy } from "npm:unpdf@1.8.1";
 type Upload = {
   id: string; case_id: string | null; intake_id: string | null; uploaded_by: string;
   storage_bucket: string; storage_path: string; original_filename: string;
-  mime_type: string | null; size_bytes: number | null; source_id: string | null;
+  mime_type: string | null; size_bytes: number | null; sha256: string | null; source_id: string | null;
 };
 type Job = {
   id: string; upload_id: string; case_id: string | null; status: string; route: string;
@@ -17,7 +17,7 @@ type Job = {
 const MAX_FILE_BYTES = 40 * 1024 * 1024;
 const MAX_PDF_PAGES = 250;
 const MAX_ANALYSIS_CHARS = 1_200_000;
-const PROCESSOR_VERSION = "record_content_processor_v1.0.1";
+const PROCESSOR_VERSION = "record_content_processor_v1.0.2";
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "authorization, x-client-info, apikey, content-type",
@@ -51,6 +51,10 @@ function normalizeText(input: string) {
 }
 async function sha256Hex(input: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function sha256HexBytes(input: Uint8Array) {
+  const digest = await crypto.subtle.digest("SHA-256", input);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 function fnv1a64(input: string) {
@@ -230,32 +234,52 @@ async function processUpload(admin: any, upload: Upload, job: Job) {
     let text = "";
     let extraction = "METADATA_ONLY";
 
+    let originalBytes: Uint8Array | null = null;
+    let originalSourceSha256: string | null = null;
+
     if ((upload.size_bytes ?? 0) > MAX_FILE_BYTES) {
       exceptions.push("FILE_TOO_LARGE_FOR_CONTENT_PROCESSOR");
-    } else if ((upload.mime_type || "").toLowerCase() === "application/pdf" || /\.pdf$/i.test(upload.original_filename)) {
-      const { data: blob, error: dlError } = await admin.storage.from(upload.storage_bucket).download(upload.storage_path);
-      if (dlError || !blob) throw dlError || new Error("storage_download_failed");
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      const pdf = await getDocumentProxy(bytes, { maxImageSize: 16_777_216 });
-      pageCount = pdf.numPages;
-      if (pageCount > MAX_PDF_PAGES) {
-        exceptions.push("PDF_PAGE_LIMIT_EXCEEDED");
-      } else {
-        const extracted: any = await Promise.race([
-          extractText(pdf, { mergePages: false }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("pdf_text_extraction_timeout")), 45000)),
-        ]);
-        pages = Array.isArray(extracted.text) ? extracted.text.map((x: unknown) => String(x ?? "")) : [String(extracted.text ?? "")];
-        text = pages.join("\n").slice(0, MAX_ANALYSIS_CHARS);
-        extraction = "PDF_TEXT";
-        const average = pages.length ? text.length / pages.length : 0;
-        if (text.trim().length < 120 || average < 60) exceptions.push("TEXT_EXTRACTION_SPARSE_OR_SCAN");
+      exceptions.push("SOURCE_HASH_NOT_VERIFIED_BY_CONTENT_PROCESSOR");
+    } else {
+      if (!upload.sha256 || !/^[a-f0-9]{64}$/i.test(upload.sha256)) {
+        throw new Error("SOURCE_SHA256_MISSING_OR_INVALID");
       }
-    } else if ((upload.mime_type || "").startsWith("text/") || /\.(txt|csv|eml)$/i.test(upload.original_filename)) {
-      const { data: blob, error: dlError } = await admin.storage.from(upload.storage_bucket).download(upload.storage_path);
-      if (dlError || !blob) throw dlError || new Error("storage_download_failed");
-      text = (await blob.text()).slice(0, MAX_ANALYSIS_CHARS);
-      pages = [text]; pageCount = 1; extraction = "TEXT";
+
+      const { data: sourceBlob, error: downloadError } = await admin.storage
+        .from(upload.storage_bucket)
+        .download(upload.storage_path);
+      if (downloadError || !sourceBlob) throw downloadError || new Error("storage_download_failed");
+
+      originalBytes = new Uint8Array(await sourceBlob.arrayBuffer());
+      if (upload.size_bytes != null && originalBytes.byteLength !== upload.size_bytes) {
+        throw new Error("SOURCE_SIZE_MISMATCH");
+      }
+
+      originalSourceSha256 = await sha256HexBytes(originalBytes);
+      if (originalSourceSha256 !== upload.sha256.toLowerCase()) {
+        throw new Error("SOURCE_SHA256_MISMATCH");
+      }
+
+      if ((upload.mime_type || "").toLowerCase() === "application/pdf" || /\.pdf$/i.test(upload.original_filename)) {
+        const pdf = await getDocumentProxy(originalBytes, { maxImageSize: 16_777_216 });
+        pageCount = pdf.numPages;
+        if (pageCount > MAX_PDF_PAGES) {
+          exceptions.push("PDF_PAGE_LIMIT_EXCEEDED");
+        } else {
+          const extracted: any = await Promise.race([
+            extractText(pdf, { mergePages: false }),
+            new Promise((_, reject) => setTimeout(() => reject(new Error("pdf_text_extraction_timeout")), 45000)),
+          ]);
+          pages = Array.isArray(extracted.text) ? extracted.text.map((x: unknown) => String(x ?? "")) : [String(extracted.text ?? "")];
+          text = pages.join("\n").slice(0, MAX_ANALYSIS_CHARS);
+          extraction = "PDF_TEXT";
+          const average = pages.length ? text.length / pages.length : 0;
+          if (text.trim().length < 120 || average < 60) exceptions.push("TEXT_EXTRACTION_SPARSE_OR_SCAN");
+        }
+      } else if ((upload.mime_type || "").startsWith("text/") || /\.(txt|csv|eml)$/i.test(upload.original_filename)) {
+        text = new TextDecoder().decode(originalBytes).slice(0, MAX_ANALYSIS_CHARS);
+        pages = [text]; pageCount = 1; extraction = "TEXT";
+      }
     }
 
     const c = classify(text, upload.original_filename, job.suggested_taxonomy_key, job.classification_confidence);
@@ -304,6 +328,8 @@ async function processUpload(admin: any, upload: Upload, job: Job) {
       extraction,
       text_character_count: text.length,
       normalized_text_sha256: normalizedHash,
+      original_source_sha256: originalSourceSha256,
+      original_source_sha256_verified: originalBytes !== null,
       simhash64: simhash,
       content_analyzed_at: new Date().toISOString(),
       raw_text_persisted: false,
