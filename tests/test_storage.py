@@ -1,10 +1,9 @@
 import hashlib
-import os
+
+import pytest
 
 from coletti_advisory.storage import (
-    EncryptedLocalDemoStorage,
-    decrypt_bytes,
-    encrypt_bytes,
+    LocalDemoStorage,
     gcs_bucket_security_errors,
     verify_gcs_storage_roundtrip,
 )
@@ -82,9 +81,8 @@ class _FakeBucket:
         return _FakeBlob(self, name, generation=generation)
 
 
-def test_storage_encrypts_bytes_and_preserves_plaintext_hash(tmp_path):
-    key = os.urandom(32)
-    storage = EncryptedLocalDemoStorage(tmp_path, key)
+def test_local_demo_storage_preserves_original_bytes_and_sha256(tmp_path):
+    storage = LocalDemoStorage(tmp_path)
     data = b"synthetic confidential payload"
     result = storage.put(
         organization_id="org-1",
@@ -94,18 +92,55 @@ def test_storage_encrypts_bytes_and_preserves_plaintext_hash(tmp_path):
         data=data,
     )
     stored = (tmp_path / "org-1" / "eng-1" / "SRC-1.blob").read_bytes()
-    assert data not in stored
-    assert result.encrypted is True
+
+    assert stored == data
     assert result.content_hash == hashlib.sha256(data).hexdigest()
+    assert not hasattr(storage, "master_key")
+    assert not hasattr(result, "encrypted")
 
 
-def test_encrypt_decrypt_roundtrip_authenticates_aad():
-    key = os.urandom(32)
-    payload = b"synthetic payload"
-    aad = b"org|eng|source|file|hash"
-    encrypted = encrypt_bytes(payload, key, aad)
-    assert payload not in encrypted
-    assert decrypt_bytes(encrypted, key, aad) == payload
+def test_local_demo_storage_rejects_overwrite(tmp_path):
+    storage = LocalDemoStorage(tmp_path)
+    kwargs = {
+        "organization_id": "org-1",
+        "engagement_id": "eng-1",
+        "source_id": "SRC-1",
+        "filename": "record.txt",
+        "data": b"original",
+    }
+    storage.put(**kwargs)
+    with pytest.raises(FileExistsError):
+        storage.put(**{**kwargs, "data": b"replacement"})
+
+
+def test_local_demo_storage_reads_and_verifies_source_hash(tmp_path):
+    storage = LocalDemoStorage(tmp_path)
+    payload = b"synthetic source bytes"
+    stored = storage.put(
+        organization_id="org-1",
+        engagement_id="eng-1",
+        source_id="SRC-1",
+        filename="record.txt",
+        data=payload,
+    )
+
+    recovered = storage.get(
+        organization_id="org-1",
+        engagement_id="eng-1",
+        source_id="SRC-1",
+        filename="record.txt",
+        content_hash=stored.content_hash,
+    )
+    assert recovered == payload
+
+    with pytest.raises(ValueError, match="SHA-256"):
+        storage.get(
+            organization_id="org-1",
+            engagement_id="eng-1",
+            source_id="SRC-1",
+            filename="record.txt",
+            content_hash="0" * 64,
+        )
 
 
 def test_production_gcs_gate_accepts_required_bucket_controls():
@@ -133,13 +168,11 @@ def test_production_gcs_gate_fails_closed_when_bucket_cannot_be_inspected():
     ]
 
 
-def test_live_storage_roundtrip_verifies_encryption_integrity_metadata_and_cleanup():
+def test_live_storage_roundtrip_verifies_original_bytes_hash_metadata_and_cleanup():
     bucket = _FakeBucket()
-    key = os.urandom(32)
     result = verify_gcs_storage_roundtrip(
         bucket=bucket,
         client=object(),
-        master_key=key,
         organization_id="org-production-test",
         engagement_id="eng-production-test",
     )
@@ -150,10 +183,12 @@ def test_live_storage_roundtrip_verifies_encryption_integrity_metadata_and_clean
     assert result.evidence["probe_object"].startswith(
         "org-production-test/eng-production-test/__system_lab__/"
     )
-    assert len(result.evidence["sha256_plaintext"]) == 64
+    assert len(result.evidence["sha256"]) == 64
     assert bucket.objects == {}
     assert len(bucket.uploaded_history) == 1
-    assert b"COLETTI & CO. SYNTHETIC PRODUCTION STORAGE PROBE" not in bucket.uploaded_history[0]
+    assert bucket.uploaded_history[0].startswith(
+        b"COLETTI & CO. SYNTHETIC PRODUCTION STORAGE PROBE"
+    )
 
 
 def test_live_storage_roundtrip_fails_closed_before_write_when_bucket_controls_fail():
@@ -161,12 +196,11 @@ def test_live_storage_roundtrip_fails_closed_before_write_when_bucket_controls_f
     result = verify_gcs_storage_roundtrip(
         bucket=bucket,
         client=object(),
-        master_key=os.urandom(32),
         organization_id="org-production-test",
         engagement_id="eng-production-test",
     )
 
     assert result.status == "FAIL"
     assert result.checks["bucket_security_controls"] is False
-    assert result.checks["encrypted_write"] is False
+    assert result.checks["source_write"] is False
     assert bucket.uploaded_history == []
