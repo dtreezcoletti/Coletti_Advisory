@@ -6,7 +6,7 @@ Security profile: `docs/SPLIT_PLANE_SECURITY_IMPLEMENTATION_v2.0.md`
 
 ## Role
 
-Coletti & Co. is the commercial application and encrypted client-data plane for ColettiOS. It packages services, manages engagements, authenticates and authorizes users, handles secure intake/storage, controls client-facing publication and presents outputs generated through released ColettiOS interfaces.
+Coletti & Co. is the commercial application and private client-data plane for ColettiOS. It packages services, manages engagements, authenticates and authorizes users, handles secure intake/storage, controls client-facing publication and presents outputs generated through released ColettiOS interfaces.
 
 ## Service/core separation rule
 
@@ -17,7 +17,7 @@ Coletti & Co. owns:
 - OIDC identity/session handling;
 - RBAC and engagement authorization;
 - authenticated intake;
-- encryption and durable storage of original source bytes;
+- private durable storage of original source bytes, with provider-managed encryption at rest;
 - retention/hold/deletion workflows;
 - report/publication state and client presentation;
 - contracts, operating procedures, payments and administrative processes;
@@ -42,9 +42,9 @@ The commercial repository may call released ColettiOS functionality only through
 
 The September 3 embedded-v4-vault deployment topology is superseded by ColettiOS Split-Plane Security Architecture v2.0.
 
-- Original client source-file bytes remain in the Coletti & Co. encrypted data plane.
+- Original client source-file bytes remain in Coletti & Co. private object storage. The storage provider manages encryption at rest; the application does not encrypt or decrypt document bytes.
 - ColettiOS Core stores source hashes, approved metadata, provenance objects, evidence states and audit/manifests — not original source bytes.
-- Coletti & Co. must not assume Core encrypted or scanned a source.
+- Coletti & Co. must not assume Core stored or scanned a source.
 - ColettiOS must not assume the commercial layer successfully stored, retained, scanned or recovered a source merely because its hash was registered.
 - Cross-plane handoffs are explicit, attributable and production-tested.
 
@@ -55,7 +55,7 @@ Historical v4 controls remain security provenance and mapped production requirem
 - service definitions and scope controls;
 - engagement intake schemas;
 - client workspace and identity/authorization logic;
-- encrypted source-byte storage implementation;
+- private source-byte storage implementation;
 - data-plane security/recovery controls;
 - reporting templates and presentation adapters;
 - report publication state;
@@ -70,7 +70,7 @@ Historical v4 controls remain security provenance and mapped production requirem
 - real party names, case numbers, settlement terms or evidentiary narratives;
 - private source documents in Git;
 - public demonstration data copied from a real engagement;
-- plaintext production secrets or encryption keys;
+- plaintext production secrets, storage tokens or credentials;
 - a system-generated legal, accounting, tax, investigative or professional conclusion presented as if Coletti & Co. itself made the licensed determination.
 
 ## Real-client/default prohibition
