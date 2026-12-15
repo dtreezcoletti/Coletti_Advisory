@@ -4,6 +4,7 @@ import pytest
 
 from coletti_advisory.storage import (
     LocalDemoStorage,
+    SupabaseStorage,
     gcs_bucket_security_errors,
     verify_gcs_storage_roundtrip,
 )
@@ -204,3 +205,69 @@ def test_live_storage_roundtrip_fails_closed_before_write_when_bucket_controls_f
     assert result.checks["bucket_security_controls"] is False
     assert result.checks["source_write"] is False
     assert bucket.uploaded_history == []
+
+
+def test_supabase_storage_uploads_original_bytes_and_verifies_readback(monkeypatch):
+    payload = b"original synthetic Supabase source bytes"
+    calls = {}
+
+    def fake_post(url, *, headers, data, timeout):
+        calls["post"] = {"url": url, "headers": headers, "data": bytes(data), "timeout": timeout}
+        return type("Response", (), {"status_code": 200})()
+
+    def fake_get(url, *, headers, timeout):
+        calls["get"] = {"url": url, "headers": headers, "timeout": timeout}
+        return type("Response", (), {"status_code": 200, "content": payload})()
+
+    monkeypatch.setattr("coletti_advisory.storage.requests.post", fake_post)
+    monkeypatch.setattr("coletti_advisory.storage.requests.get", fake_get)
+
+    storage = SupabaseStorage(
+        supabase_url="https://project-ref.supabase.co",
+        anon_key="synthetic-publishable-key",
+        access_token="synthetic-user-access-token",
+        bucket_name="client-documents",
+    )
+    stored = storage.put(
+        organization_id="org-1",
+        engagement_id="eng-1",
+        source_id="SRC-1",
+        filename="record.txt",
+        data=payload,
+    )
+
+    assert calls["post"]["data"] == payload
+    assert calls["post"]["headers"]["x-upsert"] == "false"
+    assert calls["post"]["headers"]["Authorization"] == "Bearer synthetic-user-access-token"
+    assert stored.content_hash == hashlib.sha256(payload).hexdigest()
+
+    recovered = storage.get(
+        organization_id="org-1",
+        engagement_id="eng-1",
+        source_id="SRC-1",
+        filename="record.txt",
+        content_hash=stored.content_hash,
+    )
+    assert recovered == payload
+    assert calls["get"]["headers"]["apikey"] == "synthetic-publishable-key"
+
+
+def test_supabase_storage_rejects_readback_hash_mismatch(monkeypatch):
+    monkeypatch.setattr(
+        "coletti_advisory.storage.requests.get",
+        lambda *args, **kwargs: type("Response", (), {"status_code": 200, "content": b"altered bytes"})(),
+    )
+    storage = SupabaseStorage(
+        supabase_url="https://project-ref.supabase.co",
+        anon_key="synthetic-publishable-key",
+        access_token="synthetic-user-access-token",
+        bucket_name="client-documents",
+    )
+    with pytest.raises(ValueError, match="SHA-256"):
+        storage.get(
+            organization_id="org-1",
+            engagement_id="eng-1",
+            source_id="SRC-1",
+            filename="record.txt",
+            content_hash=hashlib.sha256(b"original bytes").hexdigest(),
+        )
