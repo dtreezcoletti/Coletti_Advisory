@@ -66,5 +66,5 @@ def test_runtime_defaults_match_authorized_production_architecture():
     assert '_secret("APP_MODE", "production")' in main_source
     assert '_secret("STORAGE_BACKEND", "supabase")' in main_source
     assert '_secret("COLETTIOS_BACKEND", "http")' in main_source
-    assert "SupabaseEncryptedStorage" in main_source
-    assert "EncryptedLocalDemoStorage" in main_source
+    assert "SupabaseStorage" in main_source
+    assert "LocalDemoStorage" in main_source
