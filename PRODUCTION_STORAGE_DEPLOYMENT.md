@@ -1,108 +1,108 @@
 # Coletti & Co. Production Storage Activation
 
 Status: controlled deployment runbook
+Current production backend: Supabase Storage
+Production authorization: CLOSED until the storage and infrastructure gates pass
 
-The `Coletti & Co. Live` workspace must not accept real records until this gate passes.
+The Coletti & Co. Live workspace must not accept real records until this gate passes.
 
-## Required Google Cloud Storage controls
+## Adopted storage model
 
-The production bucket must:
+The application stores original source bytes in private object storage over HTTPS.
 
-- be private;
-- enforce Uniform bucket-level access;
-- enforce Public access prevention;
-- have Object Versioning enabled;
-- be reachable only through the configured service account permissions needed by the application;
-- never store plaintext client files from the application;
-- use the application client-side AES-256-GCM encryption layer before upload.
+- The application does not encrypt or decrypt document bytes.
+- The application does not maintain document-encryption keys or derive per-object keys.
+- The selected storage provider manages encryption at rest.
+- The application calculates SHA-256 over original bytes and verifies the digest after authorized readback.
+- Private buckets, authenticated access, engagement-scoped Storage RLS, and auditability remain mandatory.
 
-The application inspects the bucket at startup and fails closed if Uniform bucket-level access, Public access prevention, or Object Versioning are not active, or if the service account cannot inspect the bucket.
+This is an intentional removal of the application-level encryption layer. It does not mean public storage, anonymous access, or unprotected transport is acceptable.
 
-## Provisioning procedure
+## Supabase Storage configuration
 
-Provisioning is intentionally separate from application startup. The repository contains:
+The current Streamlit production runtime uses:
 
-- `infra/gcp/storage-runtime-role.yaml` — the least-privilege runtime permission contract;
-- `infra/gcp/bootstrap_storage.sh` — creates/configures the production bucket, service account, custom runtime role, and production master key;
-- `infra/gcp/verify_storage.sh` — independently verifies the bucket controls, public-principal absence, and runtime role binding.
+- STORAGE_BACKEND=supabase
+- SUPABASE_URL using HTTPS
+- SUPABASE_ANON_KEY
+- SUPABASE_STORAGE_BUCKET=client-documents
+- an authenticated Supabase user access token
 
-Run the bootstrap from an authenticated Google Cloud Shell or workstation with the Google Cloud CLI installed. Three values must be selected explicitly before provisioning:
+The application uses a separate private published-reports bucket for report/publication state and final client-facing output paths.
 
-- `PROJECT_ID` — the Google Cloud project that owns the production resources;
-- `BUCKET_NAME` — a globally unique, non-sensitive bucket name;
-- `BUCKET_LOCATION` — the intended durable bucket location.
+Never place a Supabase service-role key in browser code or the client-facing application runtime. Storage operations must use the authenticated user's token and the project's publishable/anon key.
 
-Example shape:
+## Required bucket and policy controls
 
-```bash
-export PROJECT_ID="your-project-id"
-export BUCKET_NAME="your-globally-unique-production-bucket"
-export BUCKET_LOCATION="your-selected-location"
-bash infra/gcp/bootstrap_storage.sh
-```
+Before production activation, verify both buckets:
 
-The bootstrap does **not** create a downloadable service-account JSON key by default. That key is only created when `CREATE_SERVICE_ACCOUNT_KEY=1` is supplied at the moment the Streamlit deployment secret store is ready to receive it. This avoids creating a long-lived credential earlier than necessary.
+- client-documents is private;
+- published-reports is private;
+- anonymous reads and writes are denied;
+- authenticated access is restricted by Storage RLS to the user's authorized organization and engagement;
+- a user cannot read, write, list, overwrite, or delete objects belonging to an unauthorized engagement;
+- the publication-state path is not exposed to client roles that should only receive approved published outputs;
+- provider-managed encryption at rest is enabled and documented by the selected provider;
+- HTTPS is used for every storage request.
 
-After provisioning, run:
+Object paths include organization, engagement, and source identity. Path naming is not an authorization control by itself; Storage RLS and server-side authorization must enforce access.
 
-```bash
-PROJECT_ID="$PROJECT_ID" BUCKET_NAME="$BUCKET_NAME" bash infra/gcp/verify_storage.sh
-```
+## Source object behavior
 
-The verifier must return `PRODUCTION STORAGE GATE: INFRASTRUCTURE CONTROLS PASS` before deployment credentials are installed.
+Source records are organized by organization, engagement, and generated source ID.
 
-## Application secrets required
+Before upload, the application:
 
-Configure these only in the Streamlit deployment secret store, never in Git:
+1. computes the SHA-256 digest of the original source bytes;
+2. performs the configured intake/security checks;
+3. uploads the original bytes over HTTPS to the private storage bucket;
+4. disables upsert so an existing source object cannot be silently replaced;
+5. records the storage URI and SHA-256 digest in the ColettiOS source registration;
+6. reads the object through the authorized storage path when a working copy is requested;
+7. verifies that the returned bytes reproduce the registered SHA-256 digest.
 
-- `GCS_BUCKET`
-- `GCP_SERVICE_ACCOUNT_JSON`
-- `STORAGE_MASTER_KEY`
+The application does not wrap source bytes in ciphertext and does not run a document decryption step.
 
-`STORAGE_MASTER_KEY` must be URL-safe base64 representing exactly 32 random bytes. It must not be reused from demo/test environments.
+## Publication state
 
-The generated production master-key file and any generated service-account JSON file are credential material, not repository artifacts. The repository ignores standard generated paths under `infra/gcp/`, and the bootstrap defaults to writing them outside the repository in the operator's home directory.
+Report/publication workflow state is stored as JSON in the private publication storage bucket under an engagement-scoped state path. The application does not encrypt this state separately.
 
-## Runtime permission boundary
+The state remains protected by authenticated access, private bucket policy, engagement scoping, report fingerprints, review/approval separation, and client visibility rules.
 
-The production application service account receives a project-defined custom role on the production bucket only. The role currently contains:
+## Optional GCS adapter
 
-- `storage.buckets.get`;
-- `storage.objects.create`;
-- `storage.objects.get`;
-- `storage.objects.list`;
-- `storage.objects.update`;
-- `storage.objects.delete`.
+The repository contains a GCS storage adapter and provisioning scripts. The current Streamlit runtime selects Supabase Storage; the GCS scripts are not proof that GCS is the active production backend. Do not switch providers without a separate code/configuration change and provider-specific acceptance test.
 
-It does not receive bucket IAM administration or bucket configuration permissions. Provisioning authority remains separate from runtime authority.
+The GCS adapter also stores original bytes and relies on GCS-managed encryption at rest, private bucket IAM, uniform bucket-level access, public-access prevention, versioning, and create-only writes.
 
-## Storage object behavior
+## Legacy object migration warning
 
-Source records are organized by organization, engagement, and generated source ID. Before upload the application:
+Objects written by the prior application-encryption implementation are not readable by the new source reader as original documents. The new reader verifies the returned bytes against the registered SHA-256 digest and rejects a legacy ciphertext object when the digest does not match.
 
-1. computes the SHA-256 hash of the plaintext source;
-2. binds organization ID, engagement ID, source ID, original filename, and plaintext hash as AES-GCM authenticated data;
-3. encrypts the bytes with AES-256-GCM using a fresh nonce;
-4. uploads only ciphertext;
-5. sets `Cache-Control: no-store`;
-6. uses a generation precondition so an existing source object cannot be silently overwritten;
-7. records the plaintext SHA-256 hash and encryption metadata with the stored object.
+Before deploying this revision against any existing bucket:
 
-Report publication state is stored in the same private bucket under an engagement-scoped `_state` path and is also encrypted client-side with AES-256-GCM.
+- inventory source and publication-state objects;
+- confirm no application-encrypted objects remain, or complete a separately controlled one-time migration while the previous implementation and its key material are still available;
+- verify migrated original bytes against the registered SHA-256;
+- do not delete legacy key material until the inventory and any required migration are complete.
+
+This repository change does not inspect or migrate live storage objects.
 
 ## Acceptance check
 
-Production storage is considered ready only when all of the following are true:
+Production storage is considered ready only when all of the following are evidenced:
 
-- production bucket exists;
-- service account can inspect and access it;
-- Uniform bucket-level access is enabled;
-- Public access prevention is enforced;
-- Object Versioning is enabled;
-- no `allUsers` or `allAuthenticatedUsers` bucket IAM binding remains;
-- the application service account has the expected bucket-scoped runtime role;
-- production Streamlit secrets contain valid bucket, service-account, and master-key values;
-- the application starts without a production storage gate error;
-- a controlled synthetic production-path upload confirms ciphertext storage, SHA-256 preservation, engagement isolation, and no overwrite behavior.
+- both required buckets exist and are private;
+- anonymous access is denied;
+- Storage RLS permits only authenticated users with the correct organization/engagement authorization;
+- cross-engagement read/write/list/delete attempts are denied;
+- provider-managed encryption at rest is verified;
+- HTTPS storage requests succeed;
+- an authorized synthetic source upload stores the original bytes;
+- duplicate source upload is rejected;
+- authorized readback reproduces the exact SHA-256 digest registered in Core;
+- publication-state JSON survives restart and remains inaccessible outside its authorized scope;
+- backups and isolated restore reconstruct original source bytes and Core manifests;
+- legacy application-encrypted objects have been inventoried and migrated or confirmed absent.
 
-Do not switch `APP_MODE` to `production` solely because the code-level storage tests pass. The external bucket and deployment secrets must also pass this acceptance check.
+Do not switch APP_MODE to production solely because code-level storage tests pass. External bucket configuration, RLS policies, provider controls, and deployment credentials must also pass this acceptance check.
