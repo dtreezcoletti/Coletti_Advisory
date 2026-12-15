@@ -1,10 +1,9 @@
 import hashlib
-import os
 
 from coletti_advisory.core_adapter import SyntheticCoreAdapter
 from coletti_advisory.intake import ingest_file
 from coletti_advisory.models import Principal, Role
-from coletti_advisory.storage import EncryptedLocalDemoStorage
+from coletti_advisory.storage import LocalDemoStorage
 
 
 def _owner() -> Principal:
@@ -20,9 +19,9 @@ def _owner() -> Principal:
     )
 
 
-def test_synthetic_intake_path_encrypts_hashes_registers_and_audits(tmp_path):
+def test_synthetic_intake_stores_original_bytes_hashes_registers_and_audits(tmp_path):
     principal = _owner()
-    storage = EncryptedLocalDemoStorage(tmp_path, os.urandom(32))
+    storage = LocalDemoStorage(tmp_path)
     core = SyntheticCoreAdapter()
     payload = b"synthetic intake acceptance payload"
 
@@ -38,8 +37,10 @@ def test_synthetic_intake_path_encrypts_hashes_registers_and_audits(tmp_path):
 
     source_id = result["source"]["source_id"]
     manifest = core.manifest("eng-test")
+    stored_path = tmp_path / "org-test" / "eng-test" / f"{source_id}.blob"
 
-    assert result["storage"]["encrypted"] is True
+    assert stored_path.read_bytes() == payload
+    assert "encrypted" not in result["storage"]
     assert result["storage"]["content_hash"] == hashlib.sha256(payload).hexdigest()
     assert source_id in manifest["sources"]
     assert manifest["sources"][source_id]["content_hash"] == hashlib.sha256(payload).hexdigest()
@@ -63,7 +64,7 @@ def test_clean_room_intake_can_use_separate_core_without_mutating_active_workspa
     principal = _owner()
     active_core = SyntheticCoreAdapter()
     diagnostic_core = SyntheticCoreAdapter()
-    diagnostic_storage = EncryptedLocalDemoStorage(tmp_path / "diagnostic", os.urandom(32))
+    diagnostic_storage = LocalDemoStorage(tmp_path / "diagnostic")
 
     active_before = active_core.manifest("eng-test")
     active_source_ids_before = set(active_before["sources"])
