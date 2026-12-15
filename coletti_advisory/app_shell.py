@@ -75,7 +75,7 @@ def _render_secure_intake(*, app_mode, principal, engagement_id, storage, core) 
     st.title("Secure Intake")
     if app_mode == "demo":
         st.info(
-            "Demo uploads are AES-256-GCM encrypted on ephemeral local storage and may disappear on restart. "
+            "Demo uploads use ephemeral local storage and may disappear on restart. "
             "Use synthetic files only."
         )
         st.warning(
@@ -373,7 +373,7 @@ def run() -> None:
         if environment == "DEMO":
             st.warning("SYNTHETIC DEMO ONLY — do not upload real client, legal, medical, financial, or identifying records.")
         elif environment == "LIVE":
-            st.success("LIVE WORKSPACE — authenticated production Core and durable encrypted storage are active.")
+            st.success("LIVE WORKSPACE — authenticated production Core and configured storage are active.")
         if internal_user:
             app._render_internal_command_center(manifest, reports, records)
         else:
