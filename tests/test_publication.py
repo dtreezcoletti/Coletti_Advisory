@@ -1,9 +1,7 @@
-import os
-
 import pytest
 
 from coletti_advisory.publication import (
-    EncryptedLocalPublicationStore,
+    LocalPublicationStore,
     PublicationStatus,
     approve_report,
     publish_report,
@@ -24,9 +22,8 @@ def _bundle():
     return build_report_bundle(SYNTHETIC_MANIFEST)
 
 
-def test_publication_state_persists_encrypted(tmp_path):
-    key = os.urandom(32)
-    store = EncryptedLocalPublicationStore(tmp_path, key)
+def test_publication_state_persists_as_private_json(tmp_path):
+    store = LocalPublicationStore(tmp_path)
     bundle = _bundle()
     records = sync_drafts({}, bundle)
 
@@ -34,22 +31,24 @@ def test_publication_state_persists_encrypted(tmp_path):
     send_to_review(records[report_name], actor="reviewer-1", note="Reviewed source links")
     store.save(organization_id=ORG, engagement_id=ENGAGEMENT, records=records)
 
-    state_path = tmp_path / ORG / ENGAGEMENT / "publication-state.enc"
+    state_path = tmp_path / ORG / ENGAGEMENT / "publication-state.json"
     payload = state_path.read_bytes()
-    assert report_name.encode() not in payload
+    assert report_name.encode() in payload
+    assert b"IN_REVIEW" in payload
 
     loaded = store.load(organization_id=ORG, engagement_id=ENGAGEMENT)
     assert loaded[report_name].status == PublicationStatus.IN_REVIEW
     assert loaded[report_name].review_note == "Reviewed source links"
 
 
-def test_demo_store_resets_if_old_session_key_cannot_decrypt(tmp_path):
-    first_store = EncryptedLocalPublicationStore(tmp_path, os.urandom(32))
+def test_publication_state_survives_a_new_store_instance(tmp_path):
+    first_store = LocalPublicationStore(tmp_path)
     records = sync_drafts({}, _bundle())
     first_store.save(organization_id=ORG, engagement_id=ENGAGEMENT, records=records)
 
-    restarted_store = EncryptedLocalPublicationStore(tmp_path, os.urandom(32))
-    assert restarted_store.load(organization_id=ORG, engagement_id=ENGAGEMENT) == {}
+    restarted_store = LocalPublicationStore(tmp_path)
+    loaded = restarted_store.load(organization_id=ORG, engagement_id=ENGAGEMENT)
+    assert loaded.keys() == records.keys()
 
 
 def test_report_requires_review_then_approval_before_publish():
