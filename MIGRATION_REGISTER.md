@@ -1,6 +1,6 @@
 # Legacy Migration Register
 
-Status date: 2026-09-04
+Status date: 2026-12-15
 Control status: ACTIVE
 Owner: Coletti & Co. commercial repository
 
@@ -57,7 +57,6 @@ These five completed controls do not remove the separate production hold or the 
 - application session expiration and logout added;
 - authenticated actor context propagated through the ColettiOS adapter contract;
 - private source storage intake path and SHA-256 source hashing added;
-- SHA-256 source hashing added;
 - authenticated Supabase Storage backend implemented for production configuration;
 - synthetic adapter retained only for public demonstration mode;
 - production mode fails closed without authenticated identity, private Supabase Storage, and private ColettiOS HTTP adapter;
