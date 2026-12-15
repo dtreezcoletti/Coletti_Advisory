@@ -222,7 +222,7 @@ def _render_material_viewer(
                 )
                 _render_native_working_copy(filename, data)
                 st.caption(
-                    "Working-copy rule: source bytes exist only for this authorized render. No edits are written back to the immutable source object, and no decrypted duplicate is persisted by this viewer."
+                    "Working-copy rule: source bytes exist only for this authorized render. No edits are written back to the immutable source object, and no duplicate source file is persisted by this viewer."
                 )
 
         candidates = pending.get("candidates") or []
