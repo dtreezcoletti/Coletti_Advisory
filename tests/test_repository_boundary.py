@@ -68,3 +68,14 @@ def test_runtime_defaults_match_authorized_production_architecture():
     assert '_secret("COLETTIOS_BACKEND", "http")' in main_source
     assert "SupabaseStorage" in main_source
     assert "LocalDemoStorage" in main_source
+
+
+def test_server_side_intake_recomputes_original_source_hash_before_analysis():
+    root = Path(__file__).resolve().parents[1]
+    processor = (
+        root / "supabase" / "functions" / "record-intake-process" / "index.ts"
+    ).read_text(encoding="utf-8")
+    assert "sha256HexBytes" in processor
+    assert "SOURCE_SHA256_MISMATCH" in processor
+    assert "upload.sha256" in processor
+    assert "original_source_sha256_verified" in processor
