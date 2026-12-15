@@ -77,5 +77,5 @@ print("- public access prevention: enforced")
 print("- object versioning: enabled")
 print("- public IAM principals: none")
 print("- runtime service-account binding: present")
-print("\nRemaining before final storage PASS: validate the deployed app credential and run the controlled encrypted production-path upload.")
+print("\nRemaining before final storage PASS: validate the deployed app credential and run the controlled original-byte upload/readback with SHA-256 verification.")
 PY
