@@ -1,13 +1,11 @@
-import os
-
 import pytest
 
-from coletti_advisory.storage import EncryptedLocalDemoStorage
+from coletti_advisory.storage import LocalDemoStorage
 from coletti_advisory.working_copy import WorkingCopyUnavailable, read_source_for_working_copy
 
 
 def _stored_source(tmp_path):
-    storage = EncryptedLocalDemoStorage(tmp_path, os.urandom(32))
+    storage = LocalDemoStorage(tmp_path)
     payload = b"synthetic source payload for ColettiOS working copy"
     stored = storage.put(
         organization_id="org-1",
@@ -19,7 +17,7 @@ def _stored_source(tmp_path):
     return storage, payload, stored
 
 
-def test_working_copy_reads_and_verifies_encrypted_source(tmp_path):
+def test_working_copy_reads_original_source_and_verifies_hash(tmp_path):
     storage, payload, stored = _stored_source(tmp_path)
 
     recovered = read_source_for_working_copy(
