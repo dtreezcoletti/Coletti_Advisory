@@ -62,7 +62,7 @@ def test_content_processor_and_bundle_registration_contract():
 
     for item in [
         "npm:unpdf@1.8.1",
-        "record_content_processor_v1.0.1",
+        "record_content_processor_v1.0.2",
         "raw_text_persisted: false",
         "MAX_PDF_PAGES",
         "proposeSegments",
