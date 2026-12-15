@@ -33,6 +33,7 @@ from .reporting import build_publication_gate, build_report_bundle
 from .security import SECURITY_CONTROLS, validate_production_configuration, validate_runtime
 from .storage import LocalDemoStorage, SupabaseStorage
 from .synthetic import SYNTHETIC_ENGAGEMENT
+from .synthetic import SYNTHETIC_ENGAGEMENT
 
 
 def _secret(name: str, default: str = "") -> str:
