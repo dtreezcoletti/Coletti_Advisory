@@ -26,6 +26,7 @@ async function ownerSession() {
 }
 
 function governanceNav() {
+  if ($('.workspace-sidebar')) return '';
   return `<nav class="owner-governance-nav" aria-label="Owner governance">
     <a class="btn btn-secondary" href="#/admin/home">Command Center</a>
     <a class="btn btn-secondary" href="#/admin/docket">Docket</a>
@@ -138,6 +139,7 @@ async function renderImplementation() {
 
 async function ensureOwnerLinks() {
   if (!(await ownerSession())) return;
+  if ($('.workspace-sidebar')) return;
   const actions = $('.header-actions');
   if (!actions || $('#owner-governance-entry')) return;
   const link = document.createElement('a');
