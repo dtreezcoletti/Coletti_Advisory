@@ -203,7 +203,7 @@ const OWNER_NAV_GROUPS=[
   ['EXECUTIVE COCKPIT',[['today','Start My Day'],['decisions','Decision Center'],['status','Institutional Status']]],
   ['BUSINESS OPERATIONS',[['consultations','Consultations'],['records','Records'],['assignments','Case Assignment'],['publications','Publication Controls'],['referrals','Referral Pipeline'],['capacity','Capacity / Workload'],['analytics','Analytics / KPIs']]],
   ['BACK OFFICE',[['users','Team & Roles'],['services','Services & Pricing'],['templates','Templates'],['billing','Billing Overview']]],
-  ['COMPANY GOVERNANCE',[['audit','Audit Trail'],['access','Access Controls'],['procedures','Procedures & SOPs'],['docket','Docket'],['implementation','Implementation Matrix'],['settings','Settings']]],
+  ['COMPANY GOVERNANCE',[['audit','Audit Trail'],['access','Access Controls'],['procedures','Procedures & SOPs'],['settings','Settings']],
   ['TECHNOLOGY & INFRASTRUCTURE',[['health','System Health'],['security','Security Alerts'],['backups','Backup / Recovery']]]
 ];
 function caseSelector() {
