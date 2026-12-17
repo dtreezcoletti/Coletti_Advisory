@@ -1,5 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/+esm';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, APP_NAME } from './config.js';
+import { renderOwnerExecutivePage } from './owner_executive_v1.js';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -113,6 +114,7 @@ function isRole(...roles) { return roles.includes(state.profile?.role); }
 function requireAuth() { if(!state.user){ location.replace('/login/'); return false;} return true; }
 function requireStaff() { if(!requireAuth()) return false; if(!STAFF_ROLES.includes(state.profile?.role)){ go('/portal/home'); return false;} return true; }
 function requireAdmin() { if(!requireAuth()) return false; if(!ADMIN_ROLES.includes(state.profile?.role)){ go(STAFF_ROLES.includes(state.profile?.role)?'/workspace/home':'/portal/home'); return false;} return true; }
+function requireOwner() { if(!requireAuth()) return false; if(state.profile?.role!=='owner'){ go(ADMIN_ROLES.includes(state.profile?.role)?'/admin/home':STAFF_ROLES.includes(state.profile?.role)?'/workspace/home':'/portal/home'); return false;} return true; }
 
 function renderHeader() {
   const current=route();
@@ -124,7 +126,7 @@ function renderHeader() {
     </nav>
     <div class="header-actions">
       <a class="btn btn-ghost desktop-only" href="#/contact">Request Consultation</a>
-      ${auth?`<a class="btn btn-primary" href="#/${ADMIN_ROLES.includes(state.profile?.role)?'admin/home':STAFF_ROLES.includes(state.profile?.role)?'workspace/home':'portal/home'}">${esc(state.profile?.display_name || 'Workspace')}</a>`:`<a class="btn btn-primary" href="/login/">Secure Sign In</a>`}
+      ${auth?`<a class="btn btn-primary" href="#/${state.profile?.role==='owner'?'admin/today':ADMIN_ROLES.includes(state.profile?.role)?'admin/home':STAFF_ROLES.includes(state.profile?.role)?'workspace/home':'portal/home'}">${state.profile?.role==='owner'?'Owner Portal':state.profile?.role==='admin'?'Admin Workspace':esc(state.profile?.display_name || 'Workspace')}</a>`:`<a class="btn btn-primary" href="/login/">Secure Sign In</a>`}
     </div>
   </div>`;
 }
@@ -190,16 +192,30 @@ function signInPage() {
 
 const CLIENT_NAV=[['home','Overview'],['intake','Intake'],['preconsultation','Pre-Consultation'],['profile','Identity & Contact'],['engagement','Engagement'],['uploads','Secure Uploads'],['requests','Document Requests'],['timeline','Case Status'],['messages','Messages'],['schedule','Meetings'],['billing','Invoices & Payments'],['reports','Published Reports'],['support','Support']];
 const STAFF_NAV=[['home','Assigned Cases'],['intake','Intake Review'],['documents','Document Completeness'],['evidence','Records & Reconstruction'],['contradictions','Contradictions / Reconciliation'],['narratives','Review Narratives'],['requests','Client Requests & Deadlines'],['notes','Case Notes'],['qa','QA Checklist'],['publishing','Publishing Handoff']];
-const ADMIN_NAV=[['home','Command Center'],['consultations','Consultations'],['records','Records Intake'],['users','Users & Roles'],['assignments','Case Assignment'],['audit','Audit Trail'],['access','Access Controls'],['services','Services & Pricing'],['procedures','Procedures & SOPs'],['templates','Templates'],['publications','Publication Controls'],['analytics','Analytics / KPIs'],['billing','Billing Overview'],['referrals','Referral Pipeline'],['capacity','Capacity / Workload'],['health','System Health'],['security','Security Alerts'],['backups','Backup / Recovery'],['settings','Settings']];
+const ADMIN_NAV_GROUPS=[
+  ['OVERVIEW',[['home','Command Center']]],
+  ['BUSINESS OPERATIONS',[['consultations','Consultations'],['records','Records Intake'],['assignments','Case Assignment'],['publications','Publication Controls'],['referrals','Referral Pipeline'],['capacity','Capacity / Workload'],['analytics','Analytics / KPIs']]],
+  ['BACK OFFICE',[['users','Users & Roles'],['services','Services & Pricing'],['templates','Templates'],['billing','Billing Overview']]],
+  ['COMPANY GOVERNANCE',[['audit','Audit Trail'],['access','Access Controls'],['procedures','Procedures & SOPs'],['settings','Settings']]],
+  ['TECHNOLOGY & INFRASTRUCTURE',[['health','System Health'],['security','Security Alerts'],['backups','Backup / Recovery']]]
+];
+const OWNER_NAV_GROUPS=[
+  ['EXECUTIVE COCKPIT',[['today','Start My Day'],['decisions','Decision Center'],['status','Institutional Status']]],
+  ['BUSINESS OPERATIONS',[['consultations','Consultations'],['records','Records Intake'],['assignments','Case Assignment'],['publications','Publication Controls'],['referrals','Referral Pipeline'],['capacity','Capacity / Workload'],['analytics','Analytics / KPIs']]],
+  ['BACK OFFICE',[['users','Team & Roles'],['services','Services & Pricing'],['templates','Templates'],['billing','Billing Overview']]],
+  ['COMPANY GOVERNANCE',[['audit','Audit Trail'],['access','Access Controls'],['procedures','Procedures & SOPs'],['settings','Settings']]],
+  ['TECHNOLOGY & INFRASTRUCTURE',[['health','System Health'],['security','Security Alerts'],['backups','Backup / Recovery']]]
+];
 function caseSelector() {
   if(!state.caseIds.length) return '<span class="badge badge-neutral">No active case access</span>';
   return `<select id="case-selector" aria-label="Active case" style="width:auto;min-width:190px">${state.caseIds.map(id=>`<option value="${esc(id)}" ${id===state.activeCase?'selected':''}>${esc(id)}</option>`).join('')}</select>`;
 }
 function workspaceLayout(kind, active, title, subtitle, body) {
-  const nav=kind==='portal'?CLIENT_NAV:kind==='workspace'?STAFF_NAV:ADMIN_NAV;
+  const owner = kind==='admin' && state.profile?.role==='owner';
+  const navGroups=kind==='admin'?(owner?OWNER_NAV_GROUPS:ADMIN_NAV_GROUPS):kind==='workspace'?[['CASE OPERATIONS',STAFF_NAV]]:[['CLIENT PORTAL',CLIENT_NAV]];
   const base=kind==='portal'?'portal':kind==='workspace'?'workspace':'admin';
-  const groups=kind==='admin'?[['Administration',nav]]:kind==='workspace'?[['Case Operations',nav]]:[['Client Portal',nav]];
-  return `<div class="workspace-shell ${kind==='portal'?'client-shell':''}"><aside class="workspace-sidebar"><div class="workspace-title">${kind==='portal'?'Client Portal':kind==='workspace'?'Operations Workspace':'Owner / Admin'}</div><div class="workspace-role">${esc(titleCase(state.profile?.role))} · ${esc(state.profile?.display_name || state.user?.email)}</div>${groups.map(([label,items])=>`<div class="side-group"><div class="side-label">${label}</div>${items.map(([id,l])=>`<a class="side-link ${active===id?'active':''}" href="#/${base}/${id}">${esc(l)}</a>`).join('')}</div>`).join('')}</aside><section class="workspace-main"><div class="workspace-topbar"><div><h1>${esc(title)}</h1><p class="muted mb-0">${esc(subtitle)}</p></div><div class="workspace-actions">${kind!=='admin'?caseSelector():''}<button class="btn btn-ghost btn-sm" data-action="signout">Sign out</button></div></div>${body}</section></div>`;
+  const workspaceTitle=kind==='portal'?'Client Portal':kind==='workspace'?'Operations Workspace':owner?'Owner Portal':'Admin Workspace';
+  return `<div class="workspace-shell ${kind==='portal'?'client-shell':''}"><aside class="workspace-sidebar"><div class="workspace-title">${workspaceTitle}</div><div class="workspace-role">${esc(titleCase(state.profile?.role))} · ${esc(state.profile?.display_name || state.user?.email)}</div>${navGroups.map(([label,items])=>`<div class="side-group"><div class="side-label">${esc(label)}</div>${items.map(([id,l])=>`<a class="side-link ${active===id?'active':''}" href="#/${base}/${id}" ${active===id?'aria-current="page"':''}>${esc(l)}</a>`).join('')}</div>`).join('')}</aside><section class="workspace-main"><div class="workspace-topbar"><div><h1>${esc(title)}</h1><p class="muted mb-0">${esc(subtitle)}</p></div><div class="workspace-actions">${kind!=='admin'?caseSelector():''}<button class="btn btn-ghost btn-sm" data-action="signout">Sign out</button></div></div>${body}</section></div>`;
 }
 function noCase() { return panel('No case workspace yet',empty('Complete intake first. Case access appears after the engagement is accepted and a case is established in the controlled registry.'),'Your portal remains available for intake, profile, and support.'); }
 
@@ -555,9 +571,15 @@ async function staffPage(view) {
 }
 
 async function adminPage(view) {
+  if(['today','decisions','status'].includes(view)) {
+    if(!requireOwner()) return '';
+    const page=await renderOwnerExecutivePage(view,supabase);
+    return workspaceLayout('admin',view,page.title,page.subtitle,page.body);
+  }
   if(view==='records'){ go('/workspace/documents'); return ''; }
 
   if(!requireAdmin()) return '';
+  if(view==='home' && state.profile?.role==='owner'){ go('/admin/today'); return ''; }
   if(view==='home'){
     const [intakes, invoices, tickets, alerts, handoffs] = await Promise.all([
       count('intake_submissions',x=>x.in('status',['SUBMITTED','IN_REVIEW'])), count('invoices',x=>x.in('status',['OPEN','PAST_DUE'])), count('support_tickets',x=>x.in('status',['OPEN','IN_PROGRESS','WAITING_ON_CLIENT'])), count('security_alerts',x=>x.eq('status','OPEN')), count('publication_handoffs',x=>x.in('status',['READY_FOR_REVIEW','APPROVED']))
