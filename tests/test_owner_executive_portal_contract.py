@@ -3,7 +3,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "web" / "assets" / "app.js"
 OWNER_MODULE = ROOT / "web" / "assets" / "owner_executive_v1.js"
-GOVERNANCE_MODULE = ROOT / "web" / "assets" / "owner_governance_v1.js"
 WORKSPACE = ROOT / "web" / "workspace" / "index.html"
 MIGRATION = ROOT / "supabase" / "migrations" / "20261002210000_production_truth_and_function_hardening_v1.sql"
 
@@ -58,11 +57,9 @@ def test_deferred_interactions_are_not_added_to_the_owner_executive_pages():
     assert "command bar" not in owner.lower()
 
 
-def test_owner_governance_pages_are_wired_into_the_unified_workspace_without_duplicate_navigation():
+def test_unverified_docket_transition_surface_is_not_added_to_the_owner_portal():
     workspace = WORKSPACE.read_text(encoding="utf-8")
-    governance = GOVERNANCE_MODULE.read_text(encoding="utf-8")
-    assert '/assets/owner_governance_v1.js' in workspace
-    assert "if ($('.workspace-sidebar')) return '';" in governance
-    assert "if ($('.workspace-sidebar')) return;" in governance
-    assert "owner-governance-shell" in governance
-    assert "if (!$('#main')?.querySelector('.owner-governance-shell')) schedule();" in governance
+    owner = OWNER_MODULE.read_text(encoding="utf-8")
+    assert '/assets/owner_governance_v1.js' not in workspace
+    assert 'owner_docket_transition' not in owner
+    assert "Implementation Matrix" in owner
