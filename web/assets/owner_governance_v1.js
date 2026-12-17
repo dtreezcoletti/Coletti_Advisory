@@ -37,7 +37,7 @@ function governanceNav() {
 function shell(title, lede, body) {
   const main = $('#main');
   if (!main) return;
-  main.innerHTML = `<section class="section section-ivory"><div class="container">
+  main.innerHTML = `<section class="section section-ivory owner-governance-shell"><div class="container">
     ${governanceNav()}
     <div class="eyebrow">Owner · Company Control</div>
     <h1>${esc(title)}</h1>
@@ -178,7 +178,11 @@ window.addEventListener('DOMContentLoaded', schedule);
 window.addEventListener('hashchange', schedule);
 supabase.auth.onAuthStateChange(() => schedule());
 new MutationObserver(() => {
-  if (!scheduled && !['/admin/docket','/admin/implementation'].includes(route())) schedule();
+  if (['/admin/docket','/admin/implementation'].includes(route())) {
+    if (!$('#main')?.querySelector('.owner-governance-shell')) schedule();
+  } else if (!scheduled) {
+    schedule();
+  }
 }).observe(document.documentElement, { subtree:true, childList:true });
 
 schedule();
