@@ -194,14 +194,14 @@ const CLIENT_NAV=[['home','Overview'],['intake','Intake'],['preconsultation','Pr
 const STAFF_NAV=[['home','Assigned Cases'],['intake','Intake Review'],['documents','Document Completeness'],['evidence','Records & Reconstruction'],['contradictions','Contradictions / Reconciliation'],['narratives','Review Narratives'],['requests','Client Requests & Deadlines'],['notes','Case Notes'],['qa','QA Checklist'],['publishing','Publishing Handoff']];
 const ADMIN_NAV_GROUPS=[
   ['OVERVIEW',[['home','Command Center']]],
-  ['BUSINESS OPERATIONS',[['consultations','Consultations'],['records','Records'],['assignments','Case Assignment'],['publications','Publication Controls'],['referrals','Referral Pipeline'],['capacity','Capacity / Workload'],['analytics','Analytics / KPIs']]],
+  ['BUSINESS OPERATIONS',[['consultations','Consultations'],['records','Records Intake'],['assignments','Case Assignment'],['publications','Publication Controls'],['referrals','Referral Pipeline'],['capacity','Capacity / Workload'],['analytics','Analytics / KPIs']]],
   ['BACK OFFICE',[['users','Users & Roles'],['services','Services & Pricing'],['templates','Templates'],['billing','Billing Overview']]],
   ['COMPANY GOVERNANCE',[['audit','Audit Trail'],['access','Access Controls'],['procedures','Procedures & SOPs'],['settings','Settings']]],
   ['TECHNOLOGY & INFRASTRUCTURE',[['health','System Health'],['security','Security Alerts'],['backups','Backup / Recovery']]]
 ];
 const OWNER_NAV_GROUPS=[
   ['EXECUTIVE COCKPIT',[['today','Start My Day'],['decisions','Decision Center'],['status','Institutional Status']]],
-  ['BUSINESS OPERATIONS',[['consultations','Consultations'],['records','Records'],['assignments','Case Assignment'],['publications','Publication Controls'],['referrals','Referral Pipeline'],['capacity','Capacity / Workload'],['analytics','Analytics / KPIs']]],
+  ['BUSINESS OPERATIONS',[['consultations','Consultations'],['records','Records Intake'],['assignments','Case Assignment'],['publications','Publication Controls'],['referrals','Referral Pipeline'],['capacity','Capacity / Workload'],['analytics','Analytics / KPIs']]],
   ['BACK OFFICE',[['users','Team & Roles'],['services','Services & Pricing'],['templates','Templates'],['billing','Billing Overview']]],
   ['COMPANY GOVERNANCE',[['audit','Audit Trail'],['access','Access Controls'],['procedures','Procedures & SOPs'],['settings','Settings']]],
   ['TECHNOLOGY & INFRASTRUCTURE',[['health','System Health'],['security','Security Alerts'],['backups','Backup / Recovery']]]
