@@ -26,7 +26,6 @@ async function ownerSession() {
 }
 
 function governanceNav() {
-  if ($('.workspace-sidebar')) return '';
   return `<nav class="owner-governance-nav" aria-label="Owner governance">
     <a class="btn btn-secondary" href="#/admin/home">Command Center</a>
     <a class="btn btn-secondary" href="#/admin/docket">Docket</a>
@@ -37,7 +36,7 @@ function governanceNav() {
 function shell(title, lede, body) {
   const main = $('#main');
   if (!main) return;
-  main.innerHTML = `<section class="section section-ivory owner-governance-shell"><div class="container">
+  main.innerHTML = `<section class="section section-ivory"><div class="container">
     ${governanceNav()}
     <div class="eyebrow">Owner · Company Control</div>
     <h1>${esc(title)}</h1>
@@ -139,7 +138,6 @@ async function renderImplementation() {
 
 async function ensureOwnerLinks() {
   if (!(await ownerSession())) return;
-  if ($('.workspace-sidebar')) return;
   const actions = $('.header-actions');
   if (!actions || $('#owner-governance-entry')) return;
   const link = document.createElement('a');
@@ -178,11 +176,7 @@ window.addEventListener('DOMContentLoaded', schedule);
 window.addEventListener('hashchange', schedule);
 supabase.auth.onAuthStateChange(() => schedule());
 new MutationObserver(() => {
-  if (['/admin/docket','/admin/implementation'].includes(route())) {
-    if (!$('#main')?.querySelector('.owner-governance-shell')) schedule();
-  } else if (!scheduled) {
-    schedule();
-  }
+  if (!scheduled && !['/admin/docket','/admin/implementation'].includes(route())) schedule();
 }).observe(document.documentElement, { subtree:true, childList:true });
 
 schedule();
