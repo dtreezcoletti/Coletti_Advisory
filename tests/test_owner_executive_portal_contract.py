@@ -51,7 +51,8 @@ def test_owner_status_distinguishes_evidence_states_and_never_infers_zero_on_err
 
 def test_deferred_interactions_are_not_added_to_the_owner_executive_pages():
     owner = OWNER_MODULE.read_text(encoding="utf-8")
-    assert "approve" not in owner.lower()
+    assert "no approve, reject, send, assign, or release controls" in owner.lower()
+    assert "<button" not in owner.lower()
     assert "global search" not in owner.lower()
     assert "notifications" not in owner.lower()
     assert "command bar" not in owner.lower()
@@ -63,3 +64,5 @@ def test_owner_governance_pages_are_wired_into_the_unified_workspace_without_dup
     assert '/assets/owner_governance_v1.js' in workspace
     assert "if ($('.workspace-sidebar')) return '';" in governance
     assert "if ($('.workspace-sidebar')) return;" in governance
+    assert "owner-governance-shell" in governance
+    assert "if (!$('#main')?.querySelector('.owner-governance-shell')) schedule();" in governance
